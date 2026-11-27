@@ -110,7 +110,7 @@ Nico, 2026-11-20 : « les choses une après l'autre, sans rien oublier ». Un su
 | # | Tronçon | Kickoff | État |
 |---|---|---|---|
 | 01 | Calcul : sortie ratée, fiche garantie, suites prolongées, chasse au roi (`chess_coach`) | `01_calcul.md` | ✅ |
-| 02 | Affichage : ligne 📚, sorte r, sorte d enrichie, pointe chasse au roi (`chess_router.py`) + vérif VM jaypril17 | `02_affichage.md` | ⏳ |
+| 02 | Affichage : ligne 📚, sorte r, sorte d enrichie, pointe chasse au roi (`chess_router.py`) + vérif VM jaypril17 | `02_affichage.md` | ✅ |
 | 03 | Run live (Nico, prochaines vraies parties) | `03_run_live.txt` | ⏳ |
 
 Dettes : aucune fermée d'avance ; 68-4 partiellement traitée (chasse au roi), reste ouverte.
@@ -119,8 +119,8 @@ jusqu'à la première sortie ratée réelle.
 
 ## §REPRISE
 
-Tronçon 01 fait (665 tests verts) : `RepertoireFacts.nico_exit / missed / exit_explosive_san`,
-`select_critical(exit_ply=…)` (sorte r), suites prolongées r + d de sortie, `CriticalPosition.hunt`
-(`combination.king_hunt_of`, dict `checks` / `from` / `to` / `sacrificed`). `_KIND_FR` non touché
-(aucun test du router ne passe une sorte r). Prochaine étape : tronçon 02 (`02_affichage.md`),
-puis run live `03_run_live.txt` par Nico.
+Tronçons 01 et 02 faits (670 tests verts). Tronçon 02 : ligne 📚 « ; meilleur X » / « ; tu as
+répondu X, meilleur Y » / « ; explosif Y!? », sorte r (`_KIND_FR`, `_caption`), sorte d de sortie
+avec suites comparées + pointe (`_variant_line`, `_critical_mini`), pointe chasse au roi
+(`_hunt_text` appelée par `_point_text`). Vérif VM jaypril17 : `verif_vm_jaypril17.txt` (ligne 📚
+et pointe conformes à l'attendu). Prochaine étape : run live `03_run_live.txt` par Nico.

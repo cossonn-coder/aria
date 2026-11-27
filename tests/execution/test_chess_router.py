@@ -1260,3 +1260,70 @@ def test_followup_unknown_move_without_engine_nor_llm(monkeypatch, tmp_path):
     result, llm_exec = _followup(monkeypatch, tmp_path, "et au coup 40 ?")
     assert result["text"].startswith("Je ne trouve pas cette position dans la partie contre X.")
     llm_exec.execute.assert_not_called()
+
+
+# Sprint 70 : sortie du répertoire ratée (partie BaguetteCopter – jaypril17, position avant 6.O-O).
+_EXIT_FEN = "rnbqkbnr/ppp2pp1/3p3p/8/2B1P3/2p2N2/PP3PPP/RNBQK2R w KQkq - 0 6"
+
+
+def _exit_ply():
+    ply = _ply(10, 6, "O-O", "Bxf7+", "c4f7")
+    ply.color, ply.uci, ply.fen_before = "white", "e1g1", _EXIT_FEN
+    ply.win_before, ply.win_after, ply.loss = 65.0, 57.0, 8.0
+    return ply
+
+
+def _exit_rep(exit_ply, nico_exit, explosive_san=None):
+    from chess_coach.analysis import RepertoireFacts
+    last = _ply(9, 5, "h6", "h6", "h7h6")
+    return RepertoireFacts(last=last, last_games=4, exit=exit_ply, exit_games=0, usual_san="Qb3", usual_games=3,
+                           nico_exit=nico_exit, missed=True, exit_explosive_san=explosive_san)
+
+
+def test_repertoire_line_nico_exit_missed_with_explosive():
+    ply = _exit_ply()
+    line = chess_router_mod._repertoire_lines(_exit_rep(ply, ply, "Nxc3"), "white")[0]
+    assert line == ("📚 Répertoire suivi jusqu'à 5...h6 (4 parties) ; tu en sors au coup 6 : 6.O-O au lieu de "
+                    "6.Qb3 (joué 3 fois) ; meilleur 6.Bxf7+ ; explosif 6.Nxc3!?")
+
+
+def test_repertoire_line_opponent_exit_missed_reply():
+    opp = _ply(5, 3, "Nc6", "Nc6", "b8c6")
+    reply = _ply(6, 4, "Nc3", "exd5", "e4d5")
+    reply.color, reply.uci = "white", "b1c3"
+    rep = _exit_rep(opp, reply)
+    rep.usual_san = None
+    line = chess_router_mod._repertoire_lines(rep, "white")[0]
+    assert line.endswith("(jamais vu) ; tu as répondu 4.Nc3, meilleur 4.exd5")
+
+
+def test_repertoire_line_not_missed_unchanged():
+    ply = _exit_ply()
+    rep = _exit_rep(ply, ply, "Nxc3")
+    rep.missed = False
+    assert chess_router_mod._repertoire_lines(rep, "white")[0].endswith("6.O-O au lieu de 6.Qb3 (joué 3 fois)")
+
+
+def test_variant_line_exit_explosive_with_king_hunt():
+    explosive = ExplosiveMove(
+        san="Nxc3", uci="b1c3", loss=2.0, win_after=63.0, pv_san=["Nxc3"], sacrifice=0, forcing=[],
+        trap_reply_san="Nf6", score=5.0, trap_line_san=["Nf6"], replies=[],
+        evidence="material", trap_end_fen=_EXIT_FEN, trap_end_win=63.0, expected=63.0, best_expected=60.0,
+    )
+    critical = CriticalPosition(
+        kind="d", ply=_exit_ply(), score=8.0, explosive=explosive,
+        best_line_san=["Bxf7+", "Kxf7", "Ne5+", "Kf6", "Qf3+", "Kxe5", "Qf7", "Nf6", "f4+", "Kd4"],
+        played_line_san=["O-O", "Nc6", "Nxc3", "Nf6"],
+        hunt={"checks": [0, 2, 4, 8], "from": "e8", "to": "d4", "sacrificed": ["fou", "cavalier"]},
+    )
+    line = _variant_line(critical)
+    assert "Variante : 6.Nxc3" in line
+    assert "Meilleur coup : 🟢 6.Bxf7+" in line
+    assert ("Pointe : 6.Bxf7+, 7.Ne5+, 8.Qf3+ et 10.f4+ chassent le roi noir de e8 à d4 "
+            "(fou et cavalier sacrifiés).") in line
+    assert "Variante du meilleur coup" not in line
+
+
+def test_caption_repertoire_exit():
+    caption = _caption(1, CriticalPosition(kind="r", ply=_exit_ply(), score=8.0), [])
+    assert caption.startswith("Position 1 — coup 6 (blancs) : sortie du répertoire, joué")
