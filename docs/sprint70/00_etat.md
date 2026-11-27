@@ -1,6 +1,6 @@
 # Sprint 70 — état du sprint
 
-**Phase** : A (audit + arbitrages), ouverte le 2026-11-27.
+**Phase** : B figée (OK Nico 2026-11-27). Prochaine étape : `/sprint-auto sprint 70`.
 **Sujet** : meilleur coup à la sortie du répertoire (demande de Nico au run live du sprint 69) :
 A = ligne 📚 du bilan, B = fiche de la position de sortie avec la ligne du meilleur coup
 prolongée et sa pointe. Entrée : `docs/sprint69/03_retour_run_live.md`.
@@ -74,10 +74,50 @@ Nico, 2026-11-20 : « les choses une après l'autre, sans rien oublier ». Un su
 
 - 2026-11-27 : sujet = A + B du retour de run live du sprint 69 (demande Nico).
 
+- 2026-11-27 : audit fait (`audit_sortie_repertoire.md`). `forcing_line` existant retrouve la
+  ligne 6.Bxf7+ Kxf7 7.Ne5+ Kf6 8.Qf3+ Kxe5 9.Qf7 Nf6 10.f4+ Kd4 (3 runs identiques) ;
+  `point_of` renvoie None (chasse au roi, dette 68-4).
+
+- Lot 1 (Nico, 2026-11-27) :
+  1. « Un coup raté, c'est aussi rater l'occasion d'amener l'adversaire dans une position difficile
+     à jouer, avec peu de coups qui tiennent, difficiles à trouver pour cet Elo. » → la fiche de
+     sortie existe aussi quand la recherche explosive (espérance Maia à l'Elo adverse,
+     `chess_coach/explosive.py`) trouve une occasion à cette position, pas seulement à perte ≥ 5.
+  2. Détecteur minimal de chasse au roi : OK (« au pire, 👎 et on rebosse dessus »).
+  3. Sortie par l'adversaire : montrer la ligne qui le punit le mieux si Nico ne l'a pas trouvée
+     → même traitement sur la réponse de Nico au coup de sortie adverse.
+- Deux parties de plus (2026-11-27, BuoyantBagel7, Taimanov noirs et Wing Gambit Deferred blancs) :
+  ligne 📚 juste dans les deux. Coup de sortie mesuré : 6...a6 = meilleur (perte 0,3) ; réponse
+  4.d4 à 3...cxb4 = meilleur (perte 0,4), aucun explosif sûr à ces coups → rien de neuf attendu
+  sur ces parties avec la règle retenue. ❗ toujours non vue (69-1).
+
+- Conception validée par Nico le 2026-11-27 (« ok ») :
+  - position de sortie = coup de sortie de Nico, ou sa réponse au coup de sortie adverse ;
+  - ratée = perte ≥ 5 pts et pas le meilleur coup, ou occasion explosive trouvée à ce coup ;
+  - ligne 📚 : « ; meilleur X » (+ « ; explosif Y!? »), ou « ; tu as répondu X, meilleur Y » ;
+  - fiche garantie juste après mats ratés et pire erreur ; position déjà retenue → enrichie,
+    sinon sorte r neuve « sortie du répertoire ratée » ;
+  - suite prolongée (`forcing_line`, comme a/b) pour la sorte r et la sorte d de sortie seulement ;
+  - pointe « chasse au roi » écrite par le code quand `point_of` ne trouve rien (toutes les fiches
+    à suite prolongée) ; reste de 68-4 en dette.
+
 ## Questions ouvertes
 
-Voir §REPRISE.
+- Aucune.
+
+## Tronçons
+
+| # | Tronçon | Kickoff | État |
+|---|---|---|---|
+| 01 | Calcul : sortie ratée, fiche garantie, suites prolongées, chasse au roi (`chess_coach`) | `01_calcul.md` | ⏳ |
+| 02 | Affichage : ligne 📚, sorte r, sorte d enrichie, pointe chasse au roi (`chess_router.py`) + vérif VM jaypril17 | `02_affichage.md` | ⏳ |
+| 03 | Run live (Nico, prochaines vraies parties) | `03_run_live.txt` | ⏳ |
+
+Dettes : aucune fermée d'avance ; 68-4 partiellement traitée (chasse au roi), reste ouverte.
+Le cas peut ne pas se présenter au run live (comme 69-1) : alors la vérif VM du tronçon 02 fait foi
+jusqu'à la première sortie ratée réelle.
 
 ## §REPRISE
 
-Lire `audit_sortie_repertoire.md`, puis remonter les arbitrages à Nico.
+Conception figée. Prochaine étape : `/sprint-auto sprint 70` (tronçons 01 puis 02, puis run live
+`03_run_live.txt` par Nico).
