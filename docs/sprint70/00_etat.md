@@ -124,3 +124,10 @@ répondu X, meilleur Y » / « ; explosif Y!? », sorte r (`_KIND_FR`, `_caption
 avec suites comparées + pointe (`_variant_line`, `_critical_mini`), pointe chasse au roi
 (`_hunt_text` appelée par `_point_text`). Vérif VM jaypril17 : `verif_vm_jaypril17.txt` (ligne 📚
 et pointe conformes à l'attendu). Prochaine étape : run live `03_run_live.txt` par Nico.
+
+Run live, partie 1 (2026-11-27 12:20, Mustakim1970 – BaguetteCopter, Zukertort : Dutch, noirs) :
+sortie par l'adversaire 2.Nc3 (jamais vu), réponse de Nico 2...Nf6 = meilleur coup (perte 0),
+aucun explosif à ce coup → non ratée, ligne 📚 du sprint 69, rien de neuf attendu. Rejoué sur la
+VM en lecture seule : `missed=False`, conforme. Cas « sortie ratée » toujours non vu en live.
+Vu au passage (hors sprint) : fiche 16...Ne4 « une pièce de moins » alors que le matériel affiché
+est un pion de moins, bilan « en sacrifiant ton avantage matériel » inventé → recoupe 61-11.
