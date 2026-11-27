@@ -286,6 +286,33 @@ def test_repertoire_facts_opponent_leaves():
     assert rep.usual_san is None
 
 
+def test_repertoire_facts_nico_exit_missed():
+    # Sprint 70 : Nico sort par 5.d3 (perte 6, pas le meilleur coup) → sortie ratée.
+    other = _ucis("e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4")
+    plies = _line_plies(ITALIAN)
+    plies[8].loss, plies[8].best_uci = 6, "d2d4"
+    rep = repertoire_facts(plies, "white", [("white", other)] * 2)
+    assert rep.nico_exit is plies[8] and rep.missed and rep.exit_explosive_san is None
+
+
+def test_repertoire_facts_nico_exit_after_opponent_leaves():
+    # Sortie par l'adversaire (4...Nf6) : le coup de sortie de Nico est sa réponse 5.d3.
+    other = _ucis("e4 e5 Nf3 Nc6 Bc4 Bc5 c3")
+    plies = _line_plies("e4 e5 Nf3 Nc6 Bc4 Nf6 d3")
+    rep = repertoire_facts(plies, "white", [("white", other)] * 2)
+    assert rep.nico_exit is plies[6] and not rep.missed
+
+
+def test_select_critical_keeps_repertoire_exit():
+    # Sprint 70 : la sortie ratée (perte 6, sorte r) passe devant les erreurs a, pas devant la pire.
+    plies = [_ply(i, 0) for i in range(41)]
+    for i, loss in ((22, 12), (24, 30), (26, 15), (28, 25), (30, 20)):
+        plies[i] = _ply(i, loss)
+    plies[10] = _ply(10, 6)
+    selected = select_critical(plies, "white", exit_ply=10)
+    assert [(c.kind, c.ply.ply) for c in selected] == [("r", 10), ("a", 24), ("a", 28), ("a", 30)]
+
+
 @pytest.mark.parametrize("sans, index, flagged", [
     ("e4 e5 Nf3 Nc6 Bc4 Bc5 c3", 4, True),   # 3.Bc4 habituel qui perd 16 pts : signalé
     ("e4 d5 d4 dxe4 Nc3", 2, False),          # 2.d4 Blackmar-Diemer, gambit nommé : assumé

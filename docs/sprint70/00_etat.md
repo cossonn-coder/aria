@@ -109,7 +109,7 @@ Nico, 2026-11-20 : « les choses une après l'autre, sans rien oublier ». Un su
 
 | # | Tronçon | Kickoff | État |
 |---|---|---|---|
-| 01 | Calcul : sortie ratée, fiche garantie, suites prolongées, chasse au roi (`chess_coach`) | `01_calcul.md` | ⏳ |
+| 01 | Calcul : sortie ratée, fiche garantie, suites prolongées, chasse au roi (`chess_coach`) | `01_calcul.md` | ✅ |
 | 02 | Affichage : ligne 📚, sorte r, sorte d enrichie, pointe chasse au roi (`chess_router.py`) + vérif VM jaypril17 | `02_affichage.md` | ⏳ |
 | 03 | Run live (Nico, prochaines vraies parties) | `03_run_live.txt` | ⏳ |
 
@@ -119,5 +119,8 @@ jusqu'à la première sortie ratée réelle.
 
 ## §REPRISE
 
-Conception figée. Prochaine étape : `/sprint-auto sprint 70` (tronçons 01 puis 02, puis run live
-`03_run_live.txt` par Nico).
+Tronçon 01 fait (665 tests verts) : `RepertoireFacts.nico_exit / missed / exit_explosive_san`,
+`select_critical(exit_ply=…)` (sorte r), suites prolongées r + d de sortie, `CriticalPosition.hunt`
+(`combination.king_hunt_of`, dict `checks` / `from` / `to` / `sacrificed`). `_KIND_FR` non touché
+(aucun test du router ne passe une sorte r). Prochaine étape : tronçon 02 (`02_affichage.md`),
+puis run live `03_run_live.txt` par Nico.
