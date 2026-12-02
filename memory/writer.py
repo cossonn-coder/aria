@@ -361,6 +361,36 @@ def update_message_feedback(chat_id: int, message_id: int, reaction: str, commen
     col.update(ids=[f"tg_{chat_id}_{message_id}"], metadatas=[meta])
 
 
+def write_board_feedback(game_id: str, ply: int, text: str, request: str, reaction: str, comment: str) -> None:
+    """
+    Retour 👍 / 👎 de Nico sur une fiche de l'échiquier (sprint 71), dans
+    aria_feedback, room board. Même type que les messages Telegram : le rapport
+    /amelioration le lit sans changement.
+
+    doc_id déterministe board_<hash de la partie>_<ply> : un nouveau retour sur la
+    même fiche remplace le précédent (upsert). Le retour est posé d'un coup :
+    timestamp et reacted_at valent l'instant présent. wing / room / type
+    structurels, posés en dernier (invariant W4).
+    """
+    col = get_collection(config.mempalace_path)
+    doc_id = f"board_{game_id}_{ply}"
+    now = _now_iso()
+
+    meta = {
+        "kind": "board",
+        "request": request,
+        "reaction": reaction,
+        "comment": comment,
+        "timestamp": now,
+        "reacted_at": now,
+        "wing": "aria_feedback",
+        "room": "board",
+        "type": "sent_message",
+    }
+    _validate(meta)
+    col.upsert(documents=[text], ids=[doc_id], metadatas=[meta])
+
+
 # ── Écriture conversationnelle (tours user/assistant) ────────────────────────
 
 _ALLOWED_CONVERSATION_ROLES = {"user", "assistant"}

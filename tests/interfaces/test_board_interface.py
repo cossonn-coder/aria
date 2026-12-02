@@ -437,3 +437,28 @@ def test_game_with_known_hash_serves_stored(monkeypatch):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_feedback_writes_caption_of_mini(monkeypatch):
+    # Sprint 71, tronçon 03 : /feedback écrit la légende de la miniature du ply demandé.
+    import interfaces.board_interface as board_interface
+
+    calls = []
+    monkeypatch.setattr(board_interface, "write_board_feedback", lambda *args: calls.append(args))
+    minis = [{"ply": 2, "caption": "Première"}, {"ply": 5, "caption": "Seconde"}]
+    fiche = {"id": "chess_game_abc", "opponent": "Bob", "date": "2026.11.20",
+             "minis_json": json.dumps(minis)}
+    server = make_server(0, BoardWorker(lambda: object(), ""), load_games=lambda: [fiche])
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        data = _request(base, "/feedback", {"id": "abc", "ply": 5, "reaction": "👎", "comment": "faux"})
+        assert data == {"ok": True}
+        assert calls == [("abc", 5, "Seconde", "Partie contre Bob 2026.11.20, Position 2 — coup 3 (noirs)",
+                          "👎", "faux")]
+        with pytest.raises(urllib.error.HTTPError) as missing:
+            _request(base, "/feedback", {"id": "abc", "ply": 9, "reaction": "👍"})
+        assert missing.value.code == 404
+    finally:
+        server.shutdown()
+        server.server_close()

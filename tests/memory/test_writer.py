@@ -393,3 +393,13 @@ def test_update_message_feedback_sets_reaction_and_comment(fake_col):
     assert fake_col.last_id == "tg_42_7"
     assert fake_col.last_meta["reaction"] == "👎"
     assert fake_col.last_meta["comment"] == "trop long"
+
+
+# ── Sprint 71 : retours 👍 / 👎 depuis l'échiquier ───────────────────────────
+
+def test_write_board_feedback_structural_fields(fake_col):
+    w.write_board_feedback("abc123", 14, "Légende", "Partie contre Bob, Position 1", "👎", "faux")
+    assert fake_col.last_id == "board_abc123_14"
+    meta = fake_col.last_meta
+    assert (meta["wing"], meta["room"], meta["type"]) == ("aria_feedback", "board", "sent_message")
+    assert meta["reaction"] == "👎" and meta["comment"] == "faux" and meta["reacted_at"]

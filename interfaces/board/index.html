@@ -72,6 +72,8 @@
   .card .caption { white-space: pre-line; margin-bottom: 4px; }
   /* Carte de la position affichée : même style que le coup courant de #moves. */
   .card.current { background: #6a4a1c; outline: 2px solid #e8b23a; }
+  .card button.chosen { outline: 2px solid #e8b23a; }
+  .card textarea { width: 100%; box-sizing: border-box; margin-top: 4px; }
   /* Glissement horizontal réservé au changement de miniature (le défilement vertical reste). */
   #exercise { touch-action: pan-y; }
   #exercise { white-space: pre-line; }
@@ -1180,16 +1182,48 @@ function renderMinis() {
       line.addEventListener("click", (event) => { event.stopPropagation(); playLine(mini.ply, sans); });
       card.append(line);
     }
-    // Place réservée aux 👍 👎 (tronçon 03) dans cette rangée de boutons.
     const actions = document.createElement("div");
     const target = Object.assign(document.createElement("button"), { textContent: "🎯", title: "Exercice 2e chance" });
     target.addEventListener("click", (event) => { event.stopPropagation(); startExercise(mini); });
     actions.append(target);
     card.append(actions);
+    if (game.id) addFeedback(card, actions, mini);
     card.addEventListener("click", () => goTo(mini.ply));
     box.append(card);
   }
   markCurrentCard();
+}
+
+// Retour 👍 / 👎 sur une fiche (sprint 71) : le clic marque le bouton et ouvre sous la carte un
+// commentaire facultatif ; « Envoyer » → POST /feedback (aria_feedback, lu par /amelioration).
+// Pas de prompt() : la webview Telegram le gère mal.
+function addFeedback(card, actions, mini) {
+  const form = document.createElement("div");
+  form.hidden = true;
+  const comment = Object.assign(document.createElement("textarea"), { placeholder: "Commentaire (facultatif)", rows: 2 });
+  const send = Object.assign(document.createElement("button"), { textContent: "Envoyer" });
+  const done = document.createElement("span");
+  form.append(comment, send, done);
+  form.addEventListener("click", (event) => event.stopPropagation());
+  let reaction = null;
+  for (const emoji of ["👍", "👎"]) {
+    const button = Object.assign(document.createElement("button"), { textContent: emoji });
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      reaction = emoji;
+      for (const other of actions.querySelectorAll("button.feedback")) other.classList.toggle("chosen", other === button);
+      done.textContent = "";
+      form.hidden = false;
+    });
+    button.classList.add("feedback");
+    actions.append(button);
+  }
+  send.addEventListener("click", async () => {
+    const body = JSON.stringify({ id: game.id, ply: mini.ply, reaction, comment: comment.value.trim() });
+    const response = await fetch("/feedback", { method: "POST", body });
+    done.textContent = response.ok ? " ✔ Retour enregistré" : " ✘ Échec de l'envoi";
+  });
+  card.append(form);
 }
 
 // Surligne la carte dont la miniature est la position affichée (hors variante).
@@ -1360,7 +1394,8 @@ async function loadGame(cursor = 0, curve = null) {
   evalAsked.clear();
   // Miniatures et bilan : seulement pour une fiche stockée (curve de /stored), sprints 66 et 71.
   game = { start, sans, fens, played, headers, pgn, wins: null, message: "courbe en calcul…",
-           minis: (curve && curve.minis) || [], report: (curve && curve.report) || "" };
+           minis: (curve && curve.minis) || [], report: (curve && curve.report) || "",
+           id: (curve && curve.id) || null };
   for (const kind in saved) { saved[kind].clear(); renderSaved(kind); }
   goTo(cursor);
   $("exercise").replaceChildren();
@@ -1380,6 +1415,7 @@ async function loadGame(cursor = 0, curve = null) {
     if (curve && curve.minis) {
       game.minis = curve.minis;
       game.report = curve.report || "";
+      game.id = curve.id || null;
       renderMinis();
     }
   }

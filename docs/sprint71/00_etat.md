@@ -58,7 +58,7 @@ sur pc j'attends une suggestion de ta part ».
 |---|---|---|---|
 | 01 | Réponse concise : courbe + titre + Bilan 2-3 phrases + bouton ; `report_text` sur la fiche (router, writer, interface Telegram, config) | `01_reponse_concise.md` | ✅ |
 | 02 | Panneau « Analyse » (PC) / onglet Miniatures (mobile) : bilan complet + cartes, lecture directe, 🎯 exercice (`board_interface`, `index.html`) | `02_panneau_analyse.md` | ✅ |
-| 03 | 👍/👎 + commentaire par fiche dans l'échiquier → `aria_feedback` (writer, `/feedback`, page) | `03_retours_echiquier.md` | ⏳ |
+| 03 | 👍/👎 + commentaire par fiche dans l'échiquier → `aria_feedback` (writer, `/feedback`, page) | `03_retours_echiquier.md` | ✅ |
 | 04 | Run live (Nico, prochaine vraie partie) | `04_run_live.txt` | ⏳ |
 
 Dettes : tableau dans `docs/sprint70/00_etat.md`, inchangé. Aucune fermée d'avance. Palace prod :
@@ -99,8 +99,27 @@ seulement des champs ajoutés (`report_text` sur les fiches neuves, retours `boa
   vérifié** : rendu en navigateur (aucun navigateur sur la VM) → à faire au run live (tronçon 04)
   ou à la main : PC et < 700 px, `?tgWebAppStartParam=<hash>`.
 
+## Notes du tronçon 03 (2026-12-02)
+
+- Fait : `write_board_feedback(game_id, ply, text, request, reaction, comment)` (writer) : doc_id
+  `board_<hash>_<ply>` (upsert = remplace), `kind="board"`, `timestamp` = `reacted_at` = instant de
+  l'envoi, `wing="aria_feedback"` / `room="board"` / `type="sent_message"` en dernier. Pas de
+  `chat_id` / `message_id` (`_validate` ne les exige pas, aucun lecteur). `load_feedback` le rend
+  tel quel (bridge inchangé). `POST /feedback` (`_feedback`) : fiche via `load_games`, miniature
+  du `ply`, `request` = « Partie contre <adversaire> <date>, <en-tête> » (en-tête recalculé côté
+  serveur comme la page : Position N / Conversion, coup `ply//2+1`, camp) ; 404 sinon.
+  Page : 👍 👎 dans la rangée de la carte (seulement si `game.id`), clic → bouton marqué +
+  commentaire + « Envoyer » → « ✔ Retour enregistré ».
+- Écart au kickoff : la page ne connaissait pas le hash de la fiche quand la partie arrive par
+  `/game` (PGN déjà en fiche, sprint 68). `stored_game` rend donc aussi `id` (hash sans
+  `chess_game_`), repris dans `game.id`. `board_interface` importe `memory.writer` directement
+  (comme `telegram_interface`), commentaire d'en-tête du module mis à jour.
+- Vérifié VM : pytest 673 verts (+3) ; `node --check` du script ; `/feedback` sur un palace de
+  test (scratchpad) → `build_report` liste le retour avec légende, demande et commentaire.
+  **Non vérifié** : rendu et clics en navigateur / webview Telegram.
+
 ## §REPRISE
 
-Lire : `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳ (03,
-`03_retours_echiquier.md`). Prochaine étape : `/sprint-auto sprint 71`. Rendu du panneau
-(tronçon 02) jamais vu en navigateur : à regarder en premier au run live.
+Lire : `CLAUDE.md`, ce fichier, puis `04_run_live.txt` (tronçon 04, run live par Nico). Tronçons
+01 à 03 faits. Rendu du panneau (02) et 👍 👎 (03) jamais vus en navigateur : à regarder en
+premier au run live, puis vérifier le retour via `scripts/feedback_report.py`.
