@@ -192,14 +192,15 @@ def update_chess_game_accuracy(doc_id: str, accuracy: float) -> None:
     col.update(ids=[doc_id], metadatas=[{"accuracy": accuracy}])
 
 
-def update_chess_game_minis(doc_id: str, minis_json: str) -> None:
+def update_chess_game_minis(doc_id: str, minis_json: str, report_text: str) -> None:
     """
-    Pose les miniatures rejouables sur la fiche d'une partie (sprint 66), après le LLM
-    dont elles portent le Pourquoi. ChromaDB fusionne les métadonnées : le reste de la
-    fiche est intact, sans ré-embedding.
+    Pose les miniatures rejouables (sprint 66) et le texte complet de l'analyse
+    (sprint 71, lu par l'échiquier) sur la fiche d'une partie, après le LLM dont ils
+    portent le Pourquoi et le Bilan. ChromaDB fusionne les métadonnées : le reste de
+    la fiche est intact, sans ré-embedding.
     """
     col = get_collection(config.mempalace_path)
-    col.update(ids=[doc_id], metadatas=[{"minis_json": minis_json}])
+    col.update(ids=[doc_id], metadatas=[{"minis_json": minis_json, "report_text": report_text}])
 
 
 def update_chess_game_result(doc_id: str, result: str, outcome: str) -> None:

@@ -56,7 +56,7 @@ sur pc j'attends une suggestion de ta part ».
 
 | # | Tronçon | Kickoff | État |
 |---|---|---|---|
-| 01 | Réponse concise : courbe + titre + Bilan 2-3 phrases + bouton ; `report_text` sur la fiche (router, writer, interface Telegram, config) | `01_reponse_concise.md` | ⏳ |
+| 01 | Réponse concise : courbe + titre + Bilan 2-3 phrases + bouton ; `report_text` sur la fiche (router, writer, interface Telegram, config) | `01_reponse_concise.md` | ✅ |
 | 02 | Panneau « Analyse » (PC) / onglet Miniatures (mobile) : bilan complet + cartes, lecture directe, 🎯 exercice (`board_interface`, `index.html`) | `02_panneau_analyse.md` | ⏳ |
 | 03 | 👍/👎 + commentaire par fiche dans l'échiquier → `aria_feedback` (writer, `/feedback`, page) | `03_retours_echiquier.md` | ⏳ |
 | 04 | Run live (Nico, prochaine vraie partie) | `04_run_live.txt` | ⏳ |
@@ -64,7 +64,25 @@ sur pc j'attends une suggestion de ta part ».
 Dettes : tableau dans `docs/sprint70/00_etat.md`, inchangé. Aucune fermée d'avance. Palace prod :
 seulement des champs ajoutés (`report_text` sur les fiches neuves, retours `board_*`), sans migration.
 
+## Notes du tronçon 01 (2026-12-02)
+
+- Fait : Telegram reçoit la courbe seule (`{"text": "", "images": [courbe]}`), légende = titre +
+  paragraphe Bilan (`_curve_caption`, ≤ 1 024 car., Bilan coupé, jamais le lien) + ligne
+  `♟ Voir l'analyse : https://t.me/<bot>?startapp=<hash>` (fiche en base et `config.bot_username`
+  posé par `_post_init`). L'interface en fait un bouton `url` (`_split_analysis_link`).
+  `update_chess_game_minis(doc_id, minis_json, report_text)` : une seule mise à jour, déplacée en
+  fin de pipeline (le texte complet n'existe qu'après 📚 / progression / rang). Consigne Bilan :
+  2 à 3 phrases.
+- PNG des fiches, de la conversion et des réflexions longues : plus dessinés (aucun lecteur au
+  grep) ; `images` ne porte plus que les légendes. Tests des flèches de ces PNG retirés (2 tests
+  supprimés, assertions `render` retirées de 2 autres).
+- `_execute_many` : plus de bloc de texte par partie analysée (seules les lignes « déjà envoyée »
+  / « PGN illisible » restent en texte).
+- Non mis à jour : `docs/sprint68/mesure_ecritures.py` appelle encore
+  `update_chess_game_minis` à 2 arguments (script de mesure passé, hors prod).
+- pytest : 669 verts (670 − 2 supprimés + 1 ajouté).
+
 ## §REPRISE
 
-Lire : `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳. Prochaine étape :
-`/sprint-auto sprint 71`.
+Lire : `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳ (02,
+`02_panneau_analyse.md`). Prochaine étape : `/sprint-auto sprint 71`.
