@@ -146,6 +146,13 @@ class CriticalPosition:
     # Sprint 70 : chasse au roi de best_line_san (chess_coach.combination.king_hunt_of),
     # cherchée quand point est None ou sans coup préparatoire.
     hunt: dict | None = None
+    # Sorte d (sprint 72) : suite du coup explosif (SAN, ce coup en tête), forcée à partir de la
+    # réponse humaine la plus probable si plus longue que [san] + trap_line_san ; sa pointe, sa
+    # chasse au roi et les défenses réfutées de sa pointe (mêmes formes que point / hunt / defenses).
+    explosive_line_san: list = field(default_factory=list)
+    explosive_point: dict | None = None
+    explosive_hunt: dict | None = None
+    explosive_defenses: list = field(default_factory=list)
 
 
 @dataclass
@@ -796,14 +803,22 @@ def assign_forcing_lines(critical: list, plies: list, engine_path: str, exit_ply
     la suite du meilleur coup d'un mat raté va jusqu'au mat (sprint 62)."""
     errors = [c for c in critical
               if c.kind in ("a", "b", "r") or (c.kind == "d" and c.ply.ply == exit_ply)]
+    # Sprint 72 : suite forcée du coup explosif des fiches d à critère d'avantage clair.
+    explosives = [c for c in critical if c.kind == "d" and c.explosive.evidence is not None]
     items = []
     for c in errors:
         p = c.ply
         after = plies[p.ply + 1].pv_uci if p.ply + 1 < len(plies) else []
         items += [(p.fen_before, p.pv_uci, p.missed_mate), (p.fen_before, [p.uci, *after], None)]
+    for c in explosives:
+        items.append((c.ply.fen_before, [c.explosive.uci, *c.explosive.logical_pv_uci], None))
     lines = run_on_engines(engine_path, _compared_line, items)
     for i, c in enumerate(errors):
         c.best_line_san, c.played_line_san = lines[2 * i], lines[2 * i + 1]
+    # Jamais raccourcir : la suite forcée ne remplace la variante actuelle que si plus longue.
+    for c, forced in zip(explosives, lines[2 * len(errors):]):
+        current = [c.explosive.san, *c.explosive.trap_line_san]
+        c.explosive_line_san = forced if len(forced) > len(current) else current
 
 
 def assign_human_lines(critical: list, nico_elo: int, models_dir: str) -> None:
@@ -872,7 +887,8 @@ def _refute(engine, item) -> list:
 def assign_defenses(critical: list, engine_path: str, opponent_elo: int | None, models_dir: str | None) -> None:
     """Remplit point et defenses des fiches à suite prolongée (best_line_san : sortes a / b,
     et r / d de sortie du répertoire depuis le sprint 70) ; hunt (chasse au roi) quand la
-    pointe manque ou n'a pas de coup préparatoire.
+    pointe manque ou n'a pas de coup préparatoire. Sprint 72 : de même explosive_point,
+    explosive_hunt et explosive_defenses sur explosive_line_san (sorte d).
 
     Défenses : réponses Maia (Elo adverse) après le coup préparatoire de la pointe, hors
     coup de la ligne moteur, 3 au plus ; une passe Maia batchée, puis Stockfish. Sans Maia
@@ -880,34 +896,45 @@ def assign_defenses(critical: list, engine_path: str, opponent_elo: int | None, 
     """
     from chess_coach.combination import king_hunt_of, point_of
     from chess_coach.difficulty import DEFAULT_ELO, reply_distribution
+    # Une entrée par pointe à défendre : (fiche, suite, pointe, champ des défenses), puis la
+    # position après le coup préparatoire. Une d de sortie du répertoire peut en avoir deux (sprint 72).
     pending = []
     for c in critical:
-        if not c.best_line_san:
-            continue
-        c.point = point_of(c.ply.fen_before, c.best_line_san, c.ply.color)
-        if c.point is None or c.point["prep"] is None:
-            c.hunt = king_hunt_of(c.ply.fen_before, c.best_line_san, c.ply.color)
-        if c.point and c.point["prep"] is not None:
-            board = chess.Board(c.ply.fen_before)
-            for san in c.best_line_san[:c.point["prep"] + 1]:
-                board.push_san(san)
-            pending.append((c, board))
+        if c.best_line_san:
+            c.point = point_of(c.ply.fen_before, c.best_line_san, c.ply.color)
+            if c.point is None or c.point["prep"] is None:
+                c.hunt = king_hunt_of(c.ply.fen_before, c.best_line_san, c.ply.color)
+            pending.append((c, c.best_line_san, c.point, "defenses"))
+        if c.explosive_line_san:
+            c.explosive_point = point_of(c.ply.fen_before, c.explosive_line_san, c.ply.color)
+            if c.explosive_point is None or c.explosive_point["prep"] is None:
+                c.explosive_hunt = king_hunt_of(c.ply.fen_before, c.explosive_line_san, c.ply.color)
+            pending.append((c, c.explosive_line_san, c.explosive_point, "explosive_defenses"))
+    pending = [(c, line, point, field_name) for c, line, point, field_name in pending
+               if point and point["prep"] is not None]
+    boards = []
+    for c, line, point, _f in pending:
+        board = chess.Board(c.ply.fen_before)
+        for san in line[:point["prep"] + 1]:
+            board.push_san(san)
+        boards.append(board)
     if not pending or models_dir is None:
         return
     try:
-        distributions = reply_distribution([b.fen() for _c, b in pending],
+        distributions = reply_distribution([b.fen() for b in boards],
                                            opponent_elo or DEFAULT_ELO, models_dir)
     except Exception:
         log.exception("maia_defenses FAILED")
         return
     items = []
-    for (c, board), replies in zip(pending, distributions):
-        line_move = c.best_line_san[c.point["prep"] + 1] if len(c.best_line_san) > c.point["prep"] + 1 else None
+    for (_c, line, point, _f), board, replies in zip(pending, boards, distributions):
+        line_move = line[point["prep"] + 1] if len(line) > point["prep"] + 1 else None
         skip = board.parse_san(line_move) if line_move else None
         items.append((board, [r for r in replies if chess.Move.from_uci(r[0]) != skip][:_MAX_DEFENSES]))
-    kept = [(c, item) for (c, _b), item in zip(pending, items) if item[1]]
-    for (c, _item), defenses in zip(kept, run_on_engines(engine_path, _refute, [item for _c, item in kept])):
-        c.defenses = defenses
+    kept = [(c, field_name, item) for (c, _l, _p, field_name), item in zip(pending, items) if item[1]]
+    for (c, field_name, _item), defenses in zip(
+            kept, run_on_engines(engine_path, _refute, [item for _c, _f, item in kept])):
+        setattr(c, field_name, defenses)
 
 
 def analyze(text: str, message: str, engine_path: str,

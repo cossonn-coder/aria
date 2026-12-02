@@ -91,6 +91,9 @@ class ExplosiveMove:
     # Déficit d'offre acceptée (sprint 36) : pions de moins que sur la ligne du
     # meilleur coup, quand l'adversaire prend l'offre (max ligne moteur / humaine).
     accepted: int = 0
+    # Sprint 72 : PV (UCI) de la réponse humaine la plus probable, depuis la position après
+    # le candidat (celle passée à clear_advantage) ; base de la suite explosive prolongée.
+    logical_pv_uci: list = field(default_factory=list)
 
 
 def _material(board: chess.Board, color: chess.Color) -> int:
@@ -322,6 +325,7 @@ def _deepen(engine, board: chess.Board, move: chess.Move, loss: float, win_after
         score=0.0, offered=offered, trap_line_san=trap_line_san, replies=replies,
         trap_end_fen=trap_end_fen, trap_end_win=trap_win, evidence=evidence,
         expected=_expectation(replies), trap=trap, accepted=accepted,
+        logical_pv_uci=[m.uci() for m in logical["pv"]],
     )
 
 
