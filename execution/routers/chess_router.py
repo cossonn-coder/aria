@@ -501,13 +501,23 @@ def _line_move_label(p, i: int, san: str) -> str:
     return _move_label(*_line_start(p, i), san)
 
 
-def _point_text(critical) -> tuple | None:
+def _point_fields(critical, explosive: bool) -> tuple:
+    """(suite, pointe, chasse, défenses) : celles du meilleur coup, ou celles du coup
+    explosif d'une sorte d si explosive (sprint 72)."""
+    if explosive:
+        return (critical.explosive_line_san, critical.explosive_point,
+                critical.explosive_hunt, critical.explosive_defenses)
+    return critical.best_line_san, critical.point, critical.hunt, critical.defenses
+
+
+def _point_text(critical, explosive: bool = False) -> tuple | None:
     """Pointe d'une erreur de Nico (sprint 61) : (texte sans « Pointe : », lignes « Si … »
-    des défenses réfutées), ou None sans pointe ou sans coup préparatoire."""
-    point = critical.point
-    p, line = critical.ply, critical.best_line_san
+    des défenses réfutées), ou None sans pointe ou sans coup préparatoire. Sprint 72 :
+    explosive=True lit la pointe de la suite explosive prolongée (sorte d)."""
+    p = critical.ply
+    line, point, hunt, defenses_found = _point_fields(critical, explosive)
     if not point or point["prep"] is None:
-        return _hunt_text(critical) if critical.hunt else None
+        return _hunt_text(critical, explosive) if hunt else None
     prep = _line_move_label(p, point["prep"], line[point["prep"]])
     gain = _line_move_label(p, point["gain"], line[point["gain"]])
     why = []
@@ -524,7 +534,7 @@ def _point_text(critical) -> tuple | None:
     # Défense : coup adverse juste après la préparation ; réfutation numérotée à sa suite.
     d = point["prep"] + 1
     defenses = []
-    for defense in critical.defenses:
+    for defense in defenses_found:
         head = f"Si {_line_move_label(p, d, defense['san'])} ({defense['p'] * 100:.0f} %)"
         if len(defense["line_san"]) > 1:
             head += " : " + _format_line(defense["line_san"][1:], *_line_start(p, d + 1))
@@ -536,10 +546,11 @@ def _point_text(critical) -> tuple | None:
     return text, defenses
 
 
-def _hunt_text(critical) -> tuple:
+def _hunt_text(critical, explosive: bool = False) -> tuple:
     """Pointe « chasse au roi » (sprint 70), écrite par le code quand la pointe matérielle
     manque : échecs de Nico, trajet du roi adverse, pièces de Nico sacrifiées en chemin."""
-    p, line, hunt = critical.ply, critical.best_line_san, critical.hunt
+    p = critical.ply
+    line, _point, hunt, _defenses = _point_fields(critical, explosive)
     checks = [_line_move_label(p, i, line[i]) for i in hunt["checks"]]
     moves = ", ".join(checks[:-1]) + " et " + checks[-1]
     king = "roi noir" if p.color == "white" else "roi blanc"
@@ -571,12 +582,16 @@ def _variant_line(critical) -> str:
     if critical.kind in ("c", "e"):
         moves = critical.line_san
     elif critical.kind == "d":
-        moves = [critical.explosive.san] + critical.explosive.trap_line_san
+        # Sprint 72 : suite explosive prolongée (calculée au tronçon 01) si elle existe.
+        moves = critical.explosive_line_san or [critical.explosive.san] + critical.explosive.trap_line_san
     else:
         moves = p.pv_san
     if not moves:
         return ""
     line = _told_moves("Variante", p, moves)
+    point = _point_text(critical, explosive=True) if critical.kind == "d" else None
+    if point:
+        line += "\n" + "\n".join([f"Pointe : {point[0]}"] + point[1])
     trapping = _trap_replies(critical)
     if trapping:
         line += "\n" + _trap_line(p, critical.explosive, trapping[0])
@@ -875,10 +890,12 @@ def _reply_start(p) -> tuple:
     return p.move_number + 1, "white"
 
 
-def _explosive_lines(p, e, nico_color: str) -> list:
+def _explosive_lines(critical, nico_color: str) -> list:
     """Faits moteur du coup explosif d'une position de sorte d : l'idée, les réponses
     humaines probables (Maia, Elo adverse), l'espérance face à un humain, la variante
-    si l'adversaire joue la réponse la plus probable."""
+    si l'adversaire joue la réponse la plus probable. Sprint 72 : variante prolongée en
+    suite forcée quand elle existe, puis sa pointe."""
+    p, e = critical.ply, critical.explosive
     lines = [f"  explosif {_move_label(p.move_number, p.color, e.san)}!?"]
     facts = []
     # Matériel : pièce offerte (posée en prise) prioritaire sur le sacrifice de ligne.
@@ -900,14 +917,30 @@ def _explosive_lines(p, e, nico_color: str) -> list:
     number, color = _reply_start(p)
     # Admis sans avantage clair (sacrifice accepté avec échec) : pas de variante.
     if e.evidence is not None:
-        lines.append(f"  variante : {_format_line(e.trap_line_san, number, color)} "
-                     f"({_EVIDENCE_FR[e.evidence]})")
         after = chess.Board(p.fen_before)
         after.push_san(e.san)
-        lines.append(f"  faits : {_move_facts(after.fen(), e.trap_line_san, number, color)}")
-        lines.append(f"  fin de variante : {_material_line(e.trap_end_fen, nico_color)}, "
-                     f"% de gain Nico {e.trap_end_win:.0f} %")
-        lines.append(f"  fin de variante, {_attacked_line(e.trap_end_fen)}")
+        forced = critical.explosive_line_san[1:]
+        if len(forced) > len(e.trap_line_san):
+            # Suite forcée prolongée : son évaluation n'est pas calculée, pas de % de gain.
+            end = after.copy()
+            for san in forced:
+                end.push_san(san)
+            lines.append(f"  variante : {_format_line(forced, number, color)} (suite forcée)")
+            lines.append(f"  faits : {_move_facts(after.fen(), forced, number, color)}")
+            lines.append(f"  fin de variante : {_material_line(end.fen(), nico_color)}")
+            lines.append(f"  fin de variante, {_attacked_line(end.fen())}")
+        else:
+            lines.append(f"  variante : {_format_line(e.trap_line_san, number, color)} "
+                         f"({_EVIDENCE_FR[e.evidence]})")
+            lines.append(f"  faits : {_move_facts(after.fen(), e.trap_line_san, number, color)}")
+            lines.append(f"  fin de variante : {_material_line(e.trap_end_fen, nico_color)}, "
+                         f"% de gain Nico {e.trap_end_win:.0f} %")
+            lines.append(f"  fin de variante, {_attacked_line(e.trap_end_fen)}")
+        point = _point_text(critical, explosive=True)
+        if point:
+            lines.append(f"  pointe (données) : {point[0]}")
+            if point[1]:
+                lines.append(f"  défenses réfutées (données) : {' '.join(point[1])}")
     for reply in e.replies:
         lines.append(f"  si {reply['san']} ({reply['p'] * 100:.0f} %) : "
                      f"{_format_line(reply['line_san'], number, color)}, {reply['win']:.0f} % pour Nico")
@@ -1006,7 +1039,12 @@ def _critical_mini(critical) -> dict:
         return _mini(p, critical.kind, [("Variante", critical.line_san)])
     if critical.kind == "d":
         explosive = critical.explosive
-        lines = [("Coup explosif", [explosive.san] + explosive.trap_line_san)]
+        line = critical.explosive_line_san or [explosive.san] + explosive.trap_line_san
+        lines = [("Coup explosif", line)]
+        if critical.explosive_point and critical.explosive_defenses:
+            # La défense suit le coup préparatoire de la pointe explosive (sprint 72).
+            head = line[:critical.explosive_point["prep"] + 1]
+            lines += [(f"Si {d['san']}", head + d["line_san"]) for d in critical.explosive_defenses]
         trapping = _trap_replies(critical)
         if trapping:
             lines.append(("Piège", [explosive.san] + trapping[0]["line_san"]))
@@ -1665,7 +1703,7 @@ class ChessExecutionRouter(BaseRouter):
                 lines.append(f"  faits : {_move_facts(p.fen_before, critical.line_san, p.move_number, p.color)}")
             # Piège : sa ligne est écrite par le code, le LLM n'en reçoit pas les faits.
             if critical.kind == "d" and not trap:
-                lines += _explosive_lines(p, critical.explosive, color)
+                lines += _explosive_lines(critical, color)
         # Réflexions longues hors positions critiques : numérotées à la suite.
         for k, (p, seconds, think_verdict) in enumerate(extra_thinks, len(analysis.critical) + 1):
             lines += [
