@@ -1,42 +1,70 @@
 # Sprint 71 — état du sprint
 
-**Phase** : A (audit fait, arbitrages en cours).
-**Sujet** : variante explosive jusqu'à la pointe, pour toutes les fiches de sorte d (dette 67-2,
-axe 3 de `docs/amelioration/2026-12-02.md`, axe 1 de `docs/amelioration/2026-11-25.md`).
-**Branche** : `feat/sprint71-pointe-explosive` (depuis `main`, tag `sprint-70`).
+**Phase** : B figée (OK Nico 2026-12-02). Prochaine étape : `/sprint-auto sprint 71`.
+**Sujet** : réponse concise après une partie (courbe + bilan très concis + lien), toute la finesse
+de l'analyse dans l'échiquier (demande de Nico, 2026-12-02).
+**Branche** : `feat/sprint71-analyse-echiquier` (depuis `main`, tag `sprint-70`).
 
 ## Contexte hérité
 
-- Sprint 70 clos le 2026-12-02 sur vérif VM (dette 70-1 : sortie ratée jamais vue en live). Le sprint 71 réutilise son code (suites
-  prolongées, `king_hunt_of`).
-- Tableau des dettes : `docs/sprint70/00_etat.md`.
+- Sprint 70 clos le 2026-12-02 sur vérif VM (dette 70-1). Tableau des dettes : `docs/sprint70/00_etat.md`.
+- Sprint 72 (variante explosive jusqu'à la pointe) conçu en phase A, passé après celui-ci à la
+  demande de Nico : `docs/sprint72/00_etat.md`.
+
+Demande de Nico (2026-12-02) : « quand je poste une partie je veux juste avoir en réponse la courbe
+et le bilan de la partie en très concis. je veux que les miniatures et toute la finesse de l'analyse
+soient consultables dans un second temps quand on cliquera le lien de la partie qui ouvrira
+l'échiquier et dans lequel seront toutes les finesses. sur mobile ça sera dans un onglet miniatures,
+sur pc j'attends une suggestion de ta part ».
 
 ## Audit
 
-`audit_pointe_explosive.md`. En bref : la variante d est coupée par `clear_advantage` dès le
-premier critère statique ; `forcing_line` + `point_of` existants retrouvent la pointe de Nico
-sur 12.Bb5!? (14.Nxc7+ prépare 15.Nxa8, qui gagne Qa8), sans calcul nouveau.
-
-## Proposition (à valider)
-
-- Calcul (`chess_coach/analysis.py`, `assign_forcing_lines`) : pour chaque fiche d, suite forcée
-  du coup explosif à partir de la ligne de la réponse humaine la plus probable ; gardée si elle
-  est plus longue que la variante actuelle (jamais raccourcir). Pointe (`point_of`, sinon
-  `king_hunt_of`) sur cette suite.
-- Affichage (`chess_router.py`) : « Variante : » = suite prolongée, puis « Pointe : » si
-  trouvée ; miniature « Coup explosif » = même suite ; faits LLM sur la suite prolongée.
+`audit_reponse_concise.md`.
 
 ## Décisions arrêtées
 
-- 2026-12-02 (Nico) : sprint 70 clos sur vérif VM, dette 70-1 ; sprint 71 part de `main`.
-- 2026-12-02 (Nico) : défenses réfutées « Si … » sous la pointe explosive, comme a/b (`assign_defenses` réutilisé).
-- 2026-12-02 (Nico) : faits LLM de la sorte d sur la suite prolongée + pointe (variante, fin de variante, pointe).
+- 2026-12-02 (Nico) : ce sujet passe avant la pointe explosive (renumérotée sprint 72).
+- 2026-12-02 (Nico) : Telegram = une image, la courbe ; légende = titre + Bilan de 2 à 3 phrases
+  + lien vers l'échiquier. Tout le reste (fiches, 📚, temps, conversion, progression, rang) passe
+  dans l'échiquier.
+- 2026-12-02 (Nico) : 👍/👎 (+ commentaire) sur chaque fiche dans l'échiquier, enregistrés dans
+  `aria_feedback`, lus par `/amelioration`.
+- 2026-12-02 (Nico) : PC = panneau « Analyse » à droite de l'échiquier (bilan complet, puis une carte
+  par fiche : légende, suites cliquables, 👍 👎, 🎯) ; carte → position ; carte courante surlignée.
+  Mobile : onglet « Miniatures », même contenu.
+- 2026-12-02 (Nico) : toucher une fiche = lecture directe (position + légende + suites) ; 🎯 lance
+  l'exercice « 2e chance » (change le comportement du sprint 66).
+- 2026-12-02 (Nico) : bouton « ♟ Voir l'analyse » sous la courbe. Règle 4 tenue : le router écrit
+  le lien en texte, l'interface Telegram le transforme en bouton.
+
+## Conception (validée par Nico le 2026-12-02 : « ok »)
+
+- PC : panneau « Analyse » à droite de l'échiquier, toujours visible quand une partie stockée est
+  ouverte : bilan complet en tête, puis une carte par fiche (légende complète, suites cliquables,
+  👍 👎, 🎯 exercice). Clic sur une carte → échiquier à la position ; la carte de la position
+  affichée est surlignée.
+- Mobile : onglet « Miniatures » = même contenu en colonne.
+- Tronçons : 01 réponse concise + texte du bilan stocké sur la fiche (router, writer) ; 02 panneau
+  Analyse / onglet Miniatures (échiquier) ; 03 👍/👎 dans l'échiquier (writer, serveur, page) ;
+  04 run live.
 
 ## Questions ouvertes
 
-- Aucune : proposition complète à valider par Nico.
+- Aucune.
+
+## Tronçons
+
+| # | Tronçon | Kickoff | État |
+|---|---|---|---|
+| 01 | Réponse concise : courbe + titre + Bilan 2-3 phrases + bouton ; `report_text` sur la fiche (router, writer, interface Telegram, config) | `01_reponse_concise.md` | ⏳ |
+| 02 | Panneau « Analyse » (PC) / onglet Miniatures (mobile) : bilan complet + cartes, lecture directe, 🎯 exercice (`board_interface`, `index.html`) | `02_panneau_analyse.md` | ⏳ |
+| 03 | 👍/👎 + commentaire par fiche dans l'échiquier → `aria_feedback` (writer, `/feedback`, page) | `03_retours_echiquier.md` | ⏳ |
+| 04 | Run live (Nico, prochaine vraie partie) | `04_run_live.txt` | ⏳ |
+
+Dettes : tableau dans `docs/sprint70/00_etat.md`, inchangé. Aucune fermée d'avance. Palace prod :
+seulement des champs ajoutés (`report_text` sur les fiches neuves, retours `board_*`), sans migration.
 
 ## §REPRISE
 
-Lire : ce fichier, `audit_pointe_explosive.md`. Prochaine étape : OK de Nico sur la
-proposition et le découpage, puis kickoffs (phase B).
+Lire : `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳. Prochaine étape :
+`/sprint-auto sprint 71`.

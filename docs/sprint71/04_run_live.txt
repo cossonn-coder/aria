@@ -1,0 +1,32 @@
+Sprint 71 — run live : réponse concise, analyse dans l'échiquier (Nico)
+
+Prérequis : branche feat/sprint71-analyse-echiquier, puis redémarrer le service :
+sudo systemctl restart aria.service
+
+Suivre les logs dans un autre terminal :
+sudo journalctl -u aria -f -o cat
+
+À faire : envoyer à ARIA ta prochaine vraie partie (PGN chess.com), comme d'habitude.
+
+À observer :
+
+1. Telegram : UN seul message, l'image de la courbe. En légende : le titre (adversaire, date,
+   ouverture), un Bilan de 2 à 3 phrases, et un bouton « ♟ Voir l'analyse » sous l'image.
+   Aucune fiche, aucun autre texte.
+
+2. Bouton « ♟ Voir l'analyse » : l'échiquier s'ouvre sur cette partie.
+   - Téléphone, onglet « Miniatures » : en tête le bilan complet (déroulé, 📚, temps, progression,
+     rang), puis une carte par position (légende complète, suites, 👍 👎 🎯).
+     Toucher une carte : l'échiquier va à la position. Toucher une suite : elle se rejoue.
+     🎯 : exercice « 2e chance ».
+   - PC (si l'échiquier s'ouvre sur ton ordi, voir dette 65-3) : même contenu dans le panneau
+     « Analyse » à droite de l'échiquier ; la carte de la position affichée est surlignée
+     quand tu navigues dans les coups.
+
+3. Retours : sur une carte, 👎 puis un commentaire, puis « Envoyer » → « ✔ Retour enregistré ».
+   Je vérifierai qu'il ressort dans le rapport des retours (/amelioration).
+
+journalctl : chess_router OK ..., chess_minis_write OK ... ; aucune trace « ERROR » ou
+« Traceback ».
+
+Signaler : capture ou texte de la légende Telegram, ce qui manque ou gêne dans l'échiquier.

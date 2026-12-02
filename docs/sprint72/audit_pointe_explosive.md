@@ -1,4 +1,4 @@
-# Sprint 71 — audit : variante explosive jusqu'à la pointe (toutes les sortes d)
+# Sprint 72 — audit : variante explosive jusqu'à la pointe (toutes les sortes d)
 
 Date : 2026-12-02. Code lu sur `feat/sprint70-sortie-repertoire` (`dac4ad2`, sprint 70 non mergé).
 Rien modifié. Entrées : `docs/amelioration/2026-11-25.md` (axe 1, dette 67-2),

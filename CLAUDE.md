@@ -158,8 +158,9 @@ Sprint 70 clos (tag `sprint-70`) : meilleur coup à la sortie du répertoire (li
 sortie ratée non vue en live, dette 70-1 (comme 69-1, ligne ❗). Sprint 63 : live
 `docs/sprint63/02_run_live.txt` à jouer à la prochaine partie neuve. Sprint 60 (lecture d'échiquier
 en image) suspendu : dettes dans `docs/sprint60/00_etat.md`.
-En cours : **sprint 71**, variante explosive jusqu'à la pointe (toutes les fiches d), dans
-`docs/sprint71/00_etat.md`. Ensuite étape 9 (texte du coach).
+En cours : **sprint 71**, réponse concise (courbe + bilan + bouton) et analyse dans l'échiquier,
+dans `docs/sprint71/00_etat.md`. Ensuite sprint 72 (variante explosive jusqu'à la pointe, phase A
+faite, `docs/sprint72/00_etat.md`), puis étape 9 (texte du coach).
 État vivant du sprint : `docs/sprintN/00_etat.md` (dès qu'il existe),
 sinon le dernier kickoff. Tableau des dettes : dernier kickoff en date.
 
