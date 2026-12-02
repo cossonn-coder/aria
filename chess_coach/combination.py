@@ -74,3 +74,38 @@ def point_of(fen: str, line_san: list, nico_color: str) -> dict | None:
 
     return {"gain": gain, "won": _label(boards[gain], won_square), "prep": prep, "pin": pin,
             "brought": brought, "defender": defender}
+
+
+# Chasse au roi (sprint 70, tronçon 01) : noms des pièces de Nico sacrifiées.
+_PIECE_FR = {chess.KNIGHT: "cavalier", chess.BISHOP: "fou", chess.ROOK: "tour", chess.QUEEN: "dame"}
+
+
+def king_hunt_of(fen: str, line_san: list, nico_color: str) -> dict | None:
+    """Chasse au roi dans la suite line_san (coup de Nico en tête) jouée depuis fen.
+
+    Chasse si au moins 2 coups de Nico donnent échec, que le roi adverse bouge au moins
+    2 fois et finit à distance ≥ 2 de sa case de départ. Rend les indices des échecs de
+    Nico, les cases de départ et d'arrivée du roi, et les pièces de Nico (hors pions)
+    prises en chemin, dans l'ordre ; None sinon. Fonction pure, sans moteur.
+    """
+    nico = chess.WHITE if nico_color == "white" else chess.BLACK
+    board = chess.Board(fen)
+    start = board.king(not nico)
+    checks, king_moves, sacrificed = [], 0, []
+    for i, san in enumerate(line_san):
+        move = board.parse_san(san)
+        if i % 2 == 0:
+            if board.gives_check(move):
+                checks.append(i)
+        else:
+            if move.from_square == board.king(not nico):
+                king_moves += 1
+            taken = board.piece_type_at(move.to_square)
+            if taken in _PIECE_FR:
+                sacrificed.append(_PIECE_FR[taken])
+        board.push(move)
+    end = board.king(not nico)
+    if len(checks) < 2 or king_moves < 2 or chess.square_distance(start, end) < 2:
+        return None
+    return {"checks": checks, "from": chess.square_name(start), "to": chess.square_name(end),
+            "sacrificed": sacrificed}

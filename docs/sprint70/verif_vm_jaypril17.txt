@@ -1,0 +1,25 @@
+Sprint 70, tronçon 02 : vérification VM sur la partie BaguetteCopter – jaypril17 (2026-11-27)
+Fiche chess_game_d1e2d95dc66f7830, past_games = autres fiches, palace en lecture seule
+(MempalaceBridge.load_chess_games, aucun appel à ChessRouter.execute).
+Script : scratchpad verif70.py (analyze → _repertoire_lines, _caption, _variant_line, _critical_mini).
+
+fiche: {'nico_color': 'white', 'opening': 'Philidor Defense: Bird Gambit'}
+nico_color: white
+📚 Répertoire suivi jusqu'à 5...h6 (4 parties) ; tu en sors au coup 6 : 6.O-O au lieu de 6.Qb3 (joué 3 fois) ; meilleur 6.Bxf7+ ; explosif 6.Nxc3!?
+--- critique 1 sorte d coup 6 hunt={'checks': [0, 2, 4, 8], 'from': 'e8', 'to': 'd4', 'sacrificed': ['fou', 'cavalier']} point=None
+FEN: rnbqkbnr/ppp2pp1/3p3p/8/2B1P3/2p2N2/PP3PPP/RNBQK2R w KQkq - 0 6
+best_line_san: ['Bxf7+', 'Kxf7', 'Ne5+', 'Kf6', 'Qf3+', 'Kxe5', 'Qf7', 'Nf6', 'f4+', 'Kd4'] played: ['O-O', 'Nc6', 'Nxc3', 'Nf6']
+Position 1 — coup 6 (blancs) : joué ⚪ 6.O-O, explosif 🟠 6.Nxc3!? (meilleur 🟢 6.Bxf7+)
+Variante : 6.Nxc3 prend pion c3 ; 6...Nf6.
+Meilleur coup : 🟢 6.Bxf7+ prend pion f7, échec ; 6...Kxf7 reprend ; 7.Ne5+ échec ; 7...Kf6 attaque Ne5 ; 8.Qf3+ échec, attaque pion c3 ; 8...Kxe5 prend Ne5 ; 9.Qf7 ; 9...Nf6 attaque pion e4 ; 10.f4+ échec ; 10...Kd4.
+  → matériel : Nico B, N de moins, 6 pions contre 7, 65 % de gain
+Ton coup : ⚪ 6.O-O roque ; 6...Nc6 ; 7.Nxc3 prend pion c3 ; 7...Nf6.
+  → matériel : Nico 6 pions contre 7, 57 % de gain
+Pointe : 6.Bxf7+, 7.Ne5+, 8.Qf3+ et 10.f4+ chassent le roi noir de e8 à d4 (fou et cavalier sacrifiés).
+mini: [('Coup explosif', 'Nxc3 Nf6'), ('Meilleur coup', 'Bxf7+ Kxf7 Ne5+ Kf6 Qf3+ Kxe5 Qf7 Nf6 f4+ Kd4'), ('Ton coup', 'O-O Nc6 Nxc3 Nf6')]
+--- critique 2 sorte a coup 16 hunt=None point={'gain': 0, 'won': 'Ne5', 'prep': None, 'pin': None, 'brought': None, 'defender': None}
+--- critique 3 sorte a coup 20 hunt=None point={'gain': 6, 'won': 'Qe5', 'prep': 4, 'pin': None, 'brought': None, 'defender': None}
+--- critique 4 sorte d coup 22 hunt=None point=None
+
+Constat : position de sortie retenue en sorte d (explosif trouvé), enrichie ; pas de piège à ce coup.
+La « Variante : » de l'explosif s'arrête à 6...Nf6 (trap_line_san de l'explosif, hors scope).

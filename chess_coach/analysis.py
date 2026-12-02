@@ -76,6 +76,8 @@ _GAIN_MIN = 5
 _KNOWN_MOVE_GAMES = 2
 # Coup habituel signalé ❗ dès cette perte (pts, seuil d'imprécision de _quality) ; sprint 69.
 _BAD_HABIT_LOSS = 10
+# Coup de sortie du répertoire raté dès cette perte (pts), s'il n'est pas le meilleur ; sprint 70.
+_EXIT_MISS_LOSS = 5
 # Gambits assumés sans nom « Gambit » dans la table Lichess (choix de Nico, sprint 69) :
 # position atteinte par le dernier coup de chaque suite, comparée par EPD.
 _ASSUMED_LINES = ("e4 e5 Nf3 Bc5 b4", "e4 e6 d4 d5 Be3 Nf6 f3")
@@ -141,6 +143,9 @@ class CriticalPosition:
     # {"san", "p", "line_san" (défense en tête), "recapture": (reprise, réponse) | None}.
     point: dict | None = None
     defenses: list = field(default_factory=list)
+    # Sprint 70 : chasse au roi de best_line_san (chess_coach.combination.king_hunt_of),
+    # cherchée quand point est None ou sans coup préparatoire.
+    hunt: dict | None = None
 
 
 @dataclass
@@ -172,6 +177,11 @@ class RepertoireFacts:
     usual_games: int
     # Coups habituels de Nico qui perdent ≥ _BAD_HABIT_LOSS, hors gambit assumé : (demi-coup, parties).
     bad: list = field(default_factory=list)
+    # Sprint 70 : coup de sortie de Nico (le coup de sortie, ou sa réponse au coup de sortie
+    # adverse), raté ou non (voir repertoire_facts), et SAN de l'occasion explosive à ce coup.
+    nico_exit: PlyAnalysis | None = None
+    missed: bool = False
+    exit_explosive_san: str | None = None
 
 
 def parse_pgn(text: str) -> chess.pgn.Game | None:
@@ -568,13 +578,17 @@ def _assumed(p) -> bool:
     return epd in _ASSUMED_EPDS or "Gambit" in _table().get(epd, ("", ""))[1]
 
 
-def repertoire_facts(plies: list, nico_color: str, past_games=()) -> RepertoireFacts | None:
+def repertoire_facts(plies: list, nico_color: str, past_games=(), explosive=()) -> RepertoireFacts | None:
     """Répertoire suivi par la partie (sprint 69), mêmes parties passées que first_shown_move.
 
     Sortie : premier demi-coup k (n'importe quel camp) que moins de _KNOWN_MOVE_GAMES parties
     passées partagent ; le nœud d'avant est atteint par ≥ _KNOWN_MOVE_GAMES parties. Coup
     habituel : coup de Nico partagé par ≥ _KNOWN_MOVE_GAMES parties ; sa perte est celle de
     la partie courante. None : aucun demi-coup suivi (donc aucun coup habituel).
+
+    Sprint 70 : coup de sortie de Nico = le coup de sortie s'il est à Nico, sinon le demi-coup
+    suivant. Raté : perte ≥ _EXIT_MISS_LOSS et pas le meilleur coup, ou occasion explosive
+    (explosive, sortie de find_explosive) à ce demi-coup.
     """
     ucis = [p.uci for p in plies]
     known_lines = [line for color, line in past_games if color == nico_color and line != ucis]
@@ -595,9 +609,17 @@ def repertoire_facts(plies: list, nico_color: str, past_games=()) -> RepertoireF
             usual_san = chess.Board(exit_ply.fen_before).san(chess.Move.from_uci(uci))
     bad = [(p, len(sharing(p.ply + 1))) for p in plies[:k]
            if p.color == nico_color and p.loss >= _BAD_HABIT_LOSS and not _assumed(p)]
+    nico_exit = None
+    if exit_ply is not None:
+        nico_exit = exit_ply if exit_ply.color == nico_color else (plies[k + 1] if k + 1 < len(plies) else None)
+    exit_explosive = next((d for d in explosive if nico_exit is not None and d.ply.ply == nico_exit.ply), None)
+    missed = nico_exit is not None and (
+        (nico_exit.loss >= _EXIT_MISS_LOSS and nico_exit.uci != nico_exit.best_uci) or exit_explosive is not None)
     return RepertoireFacts(last=plies[k - 1], last_games=len(sharing(k)), exit=exit_ply,
                            exit_games=len(sharing(k + 1)) if exit_ply is not None else 0,
-                           usual_san=usual_san, usual_games=usual_games, bad=bad)
+                           usual_san=usual_san, usual_games=usual_games, bad=bad,
+                           nico_exit=nico_exit, missed=missed,
+                           exit_explosive_san=exit_explosive.explosive.san if exit_explosive else None)
 
 
 def is_gamble(explosive) -> bool:
@@ -627,7 +649,8 @@ def _explosive_skipped(plies: list, nico_color: str, first_move: int) -> bool:
     return missed >= _CRITICAL_BUDGET
 
 
-def select_critical(plies: list, nico_color: str, explosive=(), first_move: int = 1) -> list:
+def select_critical(plies: list, nico_color: str, explosive=(), first_move: int = 1,
+                    exit_ply: int | None = None) -> list:
     """Sélectionne ≤ 4 positions (coups manqués d'abord), à partir de first_move, ordre chronologique.
 
     (a) erreur de Nico (perte ≥ 10) ; (b) idem juste après une erreur adverse (perte adverse ≥ 20) ;
@@ -639,7 +662,10 @@ def select_critical(plies: list, nico_color: str, explosive=(), first_move: int 
     < 10, donc jamais a/b). Un mat raté (missed_mate) est une erreur a/b quelle que soit
     sa perte. Budget unique de 4 (sprint 57) : les mats ratés d'abord (sprint 62, mat le
     plus court en tête), puis la pire erreur de Nico
-    (a ou b, plus forte perte) d'abord, puis les occasions manquées b et d hors pari,
+    (a ou b, plus forte perte) d'abord, puis la sortie du répertoire ratée (sprint 70, exit_ply :
+    demi-coup du coup de sortie de Nico, donné seulement s'il est raté ; la candidate a/b/d déjà
+    à ce demi-coup prend la place, sinon une sorte r, « sortie du répertoire ratée », score = perte),
+    puis les occasions manquées b et d hors pari,
     puis a, puis d pari (is_gamble), puis e, puis c, chaque groupe par score décroissant ;
     une position déjà prise est sautée. Une position
     d'avant first_move n'est jamais retenue, quelle que soit sa sorte.
@@ -680,7 +706,13 @@ def select_critical(plies: list, nico_color: str, explosive=(), first_move: int 
     sure = [d for d in explosives if not is_gamble(d.explosive)]
     # Mats ratés (sprint 62) en tête du budget, le plus court d'abord.
     mates = sorted((c for c in errors if c.ply.missed_mate is not None), key=lambda c: c.ply.missed_mate)
-    for group in (mates, worst, missed, sure, plain, gambles, turns, uniques):
+    # Sortie du répertoire ratée (sprint 70) : fiche garantie juste après mats ratés et pire erreur.
+    exits = []
+    if exit_ply is not None and plies[exit_ply].move_number >= first_move:
+        p = plies[exit_ply]
+        exits = [next((c for c in errors + explosives if c.ply.ply == exit_ply),
+                      CriticalPosition(kind="r", ply=p, score=p.loss))]
+    for group in (mates, worst, exits, missed, sure, plain, gambles, turns, uniques):
         ordered = group if group is mates else sorted(group, key=lambda c: c.score, reverse=True)
         for candidate in ordered:
             if candidate.ply.ply not in taken and len(selected) < _CRITICAL_BUDGET:
@@ -758,10 +790,12 @@ def _compared_line(engine, item) -> list:
     return mate_line(engine, fen, pv_uci, mate_in) if mate_in else forcing_line(engine, fen, pv_uci)
 
 
-def assign_forcing_lines(critical: list, plies: list, engine_path: str) -> None:
-    """Remplit les deux suites comparées des erreurs (sortes a et b) ; la suite du meilleur
-    coup d'un mat raté va jusqu'au mat (sprint 62)."""
-    errors = [c for c in critical if c.kind in ("a", "b")]
+def assign_forcing_lines(critical: list, plies: list, engine_path: str, exit_ply: int | None = None) -> None:
+    """Remplit les deux suites comparées des erreurs (sortes a et b), de la sortie du répertoire
+    ratée (sorte r) et de l'occasion d située au coup de sortie de Nico exit_ply (sprint 70) ;
+    la suite du meilleur coup d'un mat raté va jusqu'au mat (sprint 62)."""
+    errors = [c for c in critical
+              if c.kind in ("a", "b", "r") or (c.kind == "d" and c.ply.ply == exit_ply)]
     items = []
     for c in errors:
         p = c.ply
@@ -836,19 +870,23 @@ def _refute(engine, item) -> list:
 
 
 def assign_defenses(critical: list, engine_path: str, opponent_elo: int | None, models_dir: str | None) -> None:
-    """Remplit point et defenses des erreurs de Nico (sortes a / b avec best_line_san).
+    """Remplit point et defenses des fiches à suite prolongée (best_line_san : sortes a / b,
+    et r / d de sortie du répertoire depuis le sprint 70) ; hunt (chasse au roi) quand la
+    pointe manque ou n'a pas de coup préparatoire.
 
     Défenses : réponses Maia (Elo adverse) après le coup préparatoire de la pointe, hors
     coup de la ligne moteur, 3 au plus ; une passe Maia batchée, puis Stockfish. Sans Maia
     ou si Maia échoue, point reste rempli et defenses vide.
     """
-    from chess_coach.combination import point_of
+    from chess_coach.combination import king_hunt_of, point_of
     from chess_coach.difficulty import DEFAULT_ELO, reply_distribution
     pending = []
     for c in critical:
-        if c.kind not in ("a", "b") or not c.best_line_san:
+        if not c.best_line_san:
             continue
         c.point = point_of(c.ply.fen_before, c.best_line_san, c.ply.color)
+        if c.point is None or c.point["prep"] is None:
+            c.hunt = king_hunt_of(c.ply.fen_before, c.best_line_san, c.ply.color)
         if c.point and c.point["prep"] is not None:
             board = chess.Board(c.ply.fen_before)
             for san in c.best_line_san[:c.point["prep"] + 1]:
@@ -906,8 +944,11 @@ def analyze(text: str, message: str, engine_path: str,
         explosive = []
     else:
         explosive = find_explosive(plies, nico_color, engine_path, opponent_elo, maia_models_dir, first_move)
-    critical = select_critical(plies, nico_color, explosive, first_move)
-    assign_forcing_lines(critical, plies, engine_path)
+    # Répertoire après la recherche explosive : une occasion au coup de sortie le rend raté (sprint 70).
+    repertoire = repertoire_facts(plies, nico_color, past_games, explosive)
+    exit_ply = repertoire.nico_exit.ply if repertoire is not None and repertoire.missed else None
+    critical = select_critical(plies, nico_color, explosive, first_move, exit_ply)
+    assign_forcing_lines(critical, plies, engine_path, exit_ply)
     if maia_models_dir is not None:
         # Même tolérance que la difficulté : sans Maia, human_line_san reste vide.
         try:
@@ -925,4 +966,4 @@ def analyze(text: str, message: str, engine_path: str,
     )
     return GameAnalysis(headers=headers, nico_color=nico_color, color_source=source,
                         plies=plies, critical=critical, explosive=explosive,
-                        repertoire=repertoire_facts(plies, nico_color, past_games))
+                        repertoire=repertoire)

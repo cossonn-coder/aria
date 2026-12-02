@@ -64,6 +64,7 @@ _KIND_FR = {
     "c": "coup unique trouvé",
     "d": "occasion explosive",
     "e": "tournant (erreur adverse punie)",
+    "r": "sortie du répertoire ratée",
 }
 
 # Perte à partir de laquelle un point de la courbe prend la couleur d'une erreur.
@@ -504,9 +505,9 @@ def _point_text(critical) -> tuple | None:
     """Pointe d'une erreur de Nico (sprint 61) : (texte sans « Pointe : », lignes « Si … »
     des défenses réfutées), ou None sans pointe ou sans coup préparatoire."""
     point = critical.point
-    if not point or point["prep"] is None:
-        return None
     p, line = critical.ply, critical.best_line_san
+    if not point or point["prep"] is None:
+        return _hunt_text(critical) if critical.hunt else None
     prep = _line_move_label(p, point["prep"], line[point["prep"]])
     gain = _line_move_label(p, point["gain"], line[point["gain"]])
     why = []
@@ -535,17 +536,38 @@ def _point_text(critical) -> tuple | None:
     return text, defenses
 
 
+def _hunt_text(critical) -> tuple:
+    """Pointe « chasse au roi » (sprint 70), écrite par le code quand la pointe matérielle
+    manque : échecs de Nico, trajet du roi adverse, pièces de Nico sacrifiées en chemin."""
+    p, line, hunt = critical.ply, critical.best_line_san, critical.hunt
+    checks = [_line_move_label(p, i, line[i]) for i in hunt["checks"]]
+    moves = ", ".join(checks[:-1]) + " et " + checks[-1]
+    king = "roi noir" if p.color == "white" else "roi blanc"
+    text = f"{moves} chassent le {king} de {hunt['from']} à {hunt['to']}"
+    pieces = hunt["sacrificed"]
+    if pieces:
+        # « fou sacrifié », « fou et cavalier sacrifiés ».
+        names = pieces[0] if len(pieces) == 1 else ", ".join(pieces[:-1]) + " et " + pieces[-1]
+        text += f" ({names} sacrifié{'s' if len(pieces) > 1 else ''})"
+    return text + ".", []
+
+
+def _compared_with_point(critical) -> str:
+    """Suites comparées, puis la ligne « Pointe : » et ses défenses s'il y a une pointe."""
+    point = _point_text(critical)
+    if point is None:
+        return _compared_lines(critical)
+    return "\n".join([_compared_lines(critical), f"Pointe : {point[0]}"] + point[1])
+
+
 def _variant_line(critical) -> str:
     """Ligne « Variante : » d'une légende, racontée par le code (tronçon 15). Vide si
     la ligne n'a aucun coup. Sorte d : variante du coup explosif, puis la ligne « Piège : »
     s'il est piégeant, puis une ligne pour la variante du meilleur coup (les autres
     sortes la donnent déjà). Sortes a et b : les deux suites comparées."""
     p = critical.ply
-    if critical.best_line_san:
-        point = _point_text(critical)
-        if point is None:
-            return _compared_lines(critical)
-        return "\n".join([_compared_lines(critical), f"Pointe : {point[0]}"] + point[1])
+    if critical.best_line_san and critical.kind != "d":
+        return _compared_with_point(critical)
     if critical.kind in ("c", "e"):
         moves = critical.line_san
     elif critical.kind == "d":
@@ -558,7 +580,10 @@ def _variant_line(critical) -> str:
     trapping = _trap_replies(critical)
     if trapping:
         line += "\n" + _trap_line(p, critical.explosive, trapping[0])
-    if critical.kind == "d" and p.pv_san:
+    # Sprint 70 : sorte d de sortie du répertoire, suite du meilleur coup prolongée.
+    if critical.kind == "d" and critical.best_line_san:
+        line += "\n" + _compared_with_point(critical)
+    elif critical.kind == "d" and p.pv_san:
         line += "\n" + _told_moves("Variante du meilleur coup", p, p.pv_san)
     return line
 
@@ -691,6 +716,16 @@ def _repertoire_lines(rep, nico_color: str) -> list:
         else:
             seen = "jamais vu" if rep.exit_games == 0 else f"vu {rep.exit_games} fois"
             line += f"l'adversaire en sort avec {exit_label} ({seen})"
+        # Sprint 70 : sortie ratée, meilleur coup (et explosif) au coup de sortie de Nico.
+        e = rep.nico_exit
+        if rep.missed and e.uci != e.best_uci:
+            best = _move_label(e.move_number, e.color, e.best_san)
+            if rep.exit.color == nico_color:
+                line += f" ; meilleur {best}"
+            else:
+                line += f" ; tu as répondu {_move_label(e.move_number, e.color, e.san)}, meilleur {best}"
+        if rep.missed and rep.exit_explosive_san:
+            line += f" ; explosif {_move_label(e.move_number, e.color, rep.exit_explosive_san)}!?"
         lines.append(line)
     for p, games in rep.bad:
         lines.append(f"❗ {_move_label(p.move_number, p.color, p.san)}, ton coup habituel ici ({games} parties), "
@@ -921,11 +956,13 @@ def _caption(index: int, critical, plies: list) -> str:
                 f"explosif {_MARK_TRAP if _trap_replies(critical) else _MARK_EXPLOSIVE} "
                 f"{_move_label(p.move_number, p.color, critical.explosive.san)}!? "
                 f"(meilleur {_MARK_BEST} {_move_label(p.move_number, p.color, p.best_san)})")
+    # Sprint 70 : sortie du répertoire ratée, même forme que la branche par défaut.
+    exit_note = "sortie du répertoire, " if critical.kind == "r" else ""
     # Mat raté (sprint 62) : la perte en pts le ferait lire comme une imprécision.
     verdict = (f"mat en {p.missed_mate} manqué" if p.missed_mate is not None
                else f"évaluation : {_win_drop(p.win_before, p.win_after, p.loss)}")
     return (f"Position {index} — coup {p.move_number} ({_COLOR_FR[p.color]}) : "
-            f"joué {_played_mark(p)} {_move_label(p.move_number, p.color, p.san)}, "
+            f"{exit_note}joué {_played_mark(p)} {_move_label(p.move_number, p.color, p.san)}, "
             f"meilleur {_MARK_BEST} {_move_label(p.move_number, p.color, p.best_san)}, "
             f"{verdict}")
 
@@ -958,7 +995,7 @@ def _mini(p, kind: str, lines: list, also: list = ()) -> dict:
 def _critical_mini(critical) -> dict:
     """Miniature d'une position critique : mêmes suites que la ligne « Variante » de sa légende."""
     p = critical.ply
-    if critical.best_line_san:
+    if critical.best_line_san and critical.kind != "d":
         lines = [("Meilleur coup", critical.best_line_san), ("Ton coup", critical.played_line_san)]
         if critical.point and critical.defenses:
             # La défense suit le coup préparatoire de la pointe (voir _point_text).
@@ -973,7 +1010,10 @@ def _critical_mini(critical) -> dict:
         trapping = _trap_replies(critical)
         if trapping:
             lines.append(("Piège", [explosive.san] + trapping[0]["line_san"]))
-        lines.append(("Meilleur coup", p.pv_san))
+        if critical.best_line_san:
+            lines += [("Meilleur coup", critical.best_line_san), ("Ton coup", critical.played_line_san)]
+        else:
+            lines.append(("Meilleur coup", p.pv_san))
         return _mini(p, "d", lines, also=[explosive.san])
     return _mini(p, critical.kind, [("Meilleur coup", p.pv_san)])
 

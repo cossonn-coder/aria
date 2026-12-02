@@ -1,0 +1,36 @@
+Sprint 70 — run live : meilleur coup à la sortie du répertoire (Nico)
+
+Prérequis : branche feat/sprint70-sortie-repertoire, puis redémarrer le service :
+sudo systemctl restart aria.service
+
+Suivre les logs dans un autre terminal :
+sudo journalctl -u aria -f -o cat
+
+À faire : envoyer à ARIA tes prochaines vraies parties (PGN chess.com), comme d'habitude.
+Pas de partie trafiquée, pas de renvoi d'une partie déjà envoyée (refusée comme doublon).
+
+Ce qui ne se voit QUE si la sortie du répertoire est ratée : ton coup de sortie (ou ta réponse au
+coup de sortie de l'adversaire) perd au moins 5 pts, ou un coup explosif existait à cet endroit.
+Sinon la ligne 📚 est celle du sprint 69, et c'est normal.
+
+À observer :
+
+1. Ligne 📚 du bilan, terminée par le meilleur coup, par exemple :
+   📚 Répertoire suivi jusqu'à 5...h6 (4 parties) ; tu en sors au coup 6 : 6.O-O au lieu de 6.Qb3 (joué 3 fois) ; meilleur 6.Bxf7+ ; explosif 6.Nxc3!?
+   ou
+   📚 Répertoire suivi jusqu'à 3.b4 (7 parties) ; l'adversaire en sort avec 3...d5 (jamais vu) ; tu as répondu 4.Nc3, meilleur 4.exd5
+
+2. Une fiche (image + légende) à ce coup :
+   - « sortie du répertoire, joué … meilleur … » si c'est une fiche neuve,
+     ou la fiche « explosif » habituelle si un explosif existait ;
+   - « Meilleur coup : » avec la suite prolongée (plus de 2 coups quand la ligne est forcée),
+     « Ton coup : », et une ligne « Pointe : » quand la ligne gagne du matériel ou chasse le roi
+     (ex. « 6.Bxf7+, 7.Ne5+, 8.Qf3+ et 10.f4+ chassent le roi noir de e8 à d4 (fou et cavalier sacrifiés) »).
+   Critère : la suite et la pointe te paraissent justes. Sinon 👎 avec un commentaire (Répondre).
+
+3. Échiquier (miniature de la fiche) : la suite « Meilleur coup » se rejoue en entier.
+
+journalctl : chess_analysis OK ... critical=[...] contient le coup de sortie (sorte r:, ou d:) ;
+aucune trace « ERROR » ou « Traceback ».
+
+Signaler : texte exact de la ligne 📚 + légende de la fiche de sortie + la partie concernée.
