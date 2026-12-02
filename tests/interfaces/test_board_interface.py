@@ -368,6 +368,18 @@ def test_stored_game_serves_minis():
     assert stored_game(fiche, [])["minis"] == minis
 
 
+def test_stored_game_serves_report():
+    # Sprint 71, tronçon 02 : texte complet du bilan pour le panneau Analyse ; "" sans le champ.
+    from interfaces.board_interface import stored_game
+
+    plies = [{"color": "white", "uci": "e2e4", "win_before": 50, "win_after": 52, "loss": 0,
+              "quality": "best", "best_san": "e4"}]
+    fiche = {"id": "chess_game_x", "plies_json": json.dumps(plies), "nico_color": "white"}
+    assert stored_game(fiche, [])["report"] == ""
+    fiche["report_text"] = "Bilan\nDeux lignes"
+    assert stored_game(fiche, [])["report"] == "Bilan\nDeux lignes"
+
+
 def test_opponent_turn_runs_anticipation(monkeypatch, caplog):
     # Sprint 68, tronçon 04 : trait au camp du haut → anticipation, Elo Maia du camp au trait.
     import logging

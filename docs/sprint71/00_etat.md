@@ -57,7 +57,7 @@ sur pc j'attends une suggestion de ta part ».
 | # | Tronçon | Kickoff | État |
 |---|---|---|---|
 | 01 | Réponse concise : courbe + titre + Bilan 2-3 phrases + bouton ; `report_text` sur la fiche (router, writer, interface Telegram, config) | `01_reponse_concise.md` | ✅ |
-| 02 | Panneau « Analyse » (PC) / onglet Miniatures (mobile) : bilan complet + cartes, lecture directe, 🎯 exercice (`board_interface`, `index.html`) | `02_panneau_analyse.md` | ⏳ |
+| 02 | Panneau « Analyse » (PC) / onglet Miniatures (mobile) : bilan complet + cartes, lecture directe, 🎯 exercice (`board_interface`, `index.html`) | `02_panneau_analyse.md` | ✅ |
 | 03 | 👍/👎 + commentaire par fiche dans l'échiquier → `aria_feedback` (writer, `/feedback`, page) | `03_retours_echiquier.md` | ⏳ |
 | 04 | Run live (Nico, prochaine vraie partie) | `04_run_live.txt` | ⏳ |
 
@@ -82,7 +82,25 @@ seulement des champs ajoutés (`report_text` sur les fiches neuves, retours `boa
   `update_chess_game_minis` à 2 arguments (script de mesure passé, hors prod).
 - pytest : 669 verts (670 − 2 supprimés + 1 ajouté).
 
+## Notes du tronçon 02 (2026-12-02)
+
+- Fait : `stored_game` rend `report` (`report_text` de la fiche, `""` sinon) ; vaut aussi pour
+  `/game` sur un PGN déjà en fiche. Page : `renderMinis` rend le bilan (pre-line) puis une carte
+  par miniature (en-tête, légende, suites → `playLine`, 🎯 → `startExercise`, rangée de boutons
+  où iront les 👍 👎) ; carte → `goTo(mini.ply)` ; `markCurrentCard` (appelé par `refreshGame`)
+  surligne la carte de la position affichée (hors variante). Vide : « Pas d'analyse pour cette
+  partie. »
+- `#minis` sorti de la colonne de gauche, placé après `#columns` dans `main`. PC : classe
+  `body.has-analysis` (minis ou report) → `#minis` affiché à la place de `#columns`, défilement
+  propre ; sans analyse, `#columns` revient. Téléphone : inchangé (onglet Miniatures, ordre 4).
+- Décision prise hors kickoff : le panneau est masqué pendant l'exercice (`body.exercise #minis`),
+  comme les colonnes, sinon la légende de la carte donne la réponse. Il revient à la solution.
+- Vérifié VM : pytest 670 verts (+1), syntaxe du script de la page (`node --check`). **Non
+  vérifié** : rendu en navigateur (aucun navigateur sur la VM) → à faire au run live (tronçon 04)
+  ou à la main : PC et < 700 px, `?tgWebAppStartParam=<hash>`.
+
 ## §REPRISE
 
-Lire : `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳ (02,
-`02_panneau_analyse.md`). Prochaine étape : `/sprint-auto sprint 71`.
+Lire : `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳ (03,
+`03_retours_echiquier.md`). Prochaine étape : `/sprint-auto sprint 71`. Rendu du panneau
+(tronçon 02) jamais vu en navigateur : à regarder en premier au run live.

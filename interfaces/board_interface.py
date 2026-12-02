@@ -238,6 +238,7 @@ def stored_game(fiche: dict, games: list) -> dict:
     initiale, en-têtes depuis les métadonnées) et playing (camp de Nico). mates : None
     partout, la fiche ne stocke pas d'eval_*_cp. games : fiches lues pour l'historique.
     minis : miniatures rejouables de la fiche (sprint 66), [] pour les fiches antérieures.
+    report : texte complet du bilan (report_text, sprint 71), "" pour les fiches antérieures.
     """
     plies = [SimpleNamespace(**p) for p in json.loads(fiche["plies_json"])]
     color = fiche["nico_color"]
@@ -262,7 +263,8 @@ def stored_game(fiche: dict, games: list) -> dict:
     return {"pgn": str(game), "playing": color, "wins": [round(w, 1) for w in wins],
             "mates": [None] * len(wins), "best": [p.best_san for p in plies] + [None],
             "history": game_history(game, plies, color, games),
-            "minis": json.loads(fiche.get("minis_json") or "[]")}
+            "minis": json.loads(fiche.get("minis_json") or "[]"),
+            "report": fiche.get("report_text") or ""}
 
 
 # Stockfish de /eval (sprint 68) : ouvert au premier appel, gardé ensuite ; le verrou
