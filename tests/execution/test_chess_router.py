@@ -499,7 +499,7 @@ def test_entries_move_to_captions(monkeypatch, tmp_path, saved):
         "Partie contre Ami — 19 coups\n🎯 Précision : toi 41 % (1307)\ntoi · adversaire\n"
         "💥 Brillants 0 · 0\n🔵 Meilleurs 0 · 0\n✳️ Excellents 0 · 0\n⚪ Bons 0 · 0\n"
         "🩷 Imprécisions 0 · 0\n🔴 Erreurs 1 · 0\n❓ Manqués 1 · 0\n⚫ Gaffes 0 · 0\n"
-        "Ouverture — · Tactique — · Stratégie ★☆☆☆☆\n"
+        "Ouverture — · Tactique — · Stratégie 🩷\nMilieu 🩷 · Finale —\n"
         f"♟ Voir l'analyse : https://t.me/aria_bot?startapp={game_hash}")
 
 

@@ -168,8 +168,10 @@ def story_line(plies: list, nico_color: str, outcome: str) -> str:
 _EXCELLENT_MAX = 3  # perte (pts) sous laquelle un coup correct est « excellent »
 _MISSED_OPPONENT_MIN, _MISSED_REPLY_MIN = 20, 10  # règle de la ligne 🔎 (erreur non punie)
 MOVE_CATEGORIES = ("brilliant", "best", "excellent", "good", "inaccuracy", "mistake", "missed", "blunder")
-_STAR_THRESHOLDS = (60, 70, 80, 90)  # une ★ de plus par seuil de précision moyenne franchi
-AXES = ("opening", "tactics", "strategy")
+# Note d'un axe : icône du coup dont la perte donnerait la précision moyenne de l'axe ;
+# seuils de perte (pts) des catégories de coup, convertis en précision par _accuracy.
+_GRADE_LOSSES = ((1, "best"), (3, "excellent"), (10, "good"), (20, "inaccuracy"), (30, "mistake"))
+AXES = ("opening", "tactics", "strategy", "middlegame", "endgame")
 
 
 def move_counts(plies: list, color: str) -> dict:
@@ -193,21 +195,28 @@ def move_counts(plies: list, color: str) -> dict:
     return counts
 
 
-def axis_stars(plies: list, color: str) -> dict:
-    """Note de 1 à 5 de color par axe : ouverture (coups 1 à 10), tactique (ensuite, quand le
-    meilleur coup a un motif tactique), stratégie (le reste). Note = 1 + nombre de seuils
-    _STAR_THRESHOLDS franchis par la précision moyenne par coup ; None si l'axe n'a aucun coup."""
+def axis_grades(plies: list, color: str) -> dict:
+    """Note de color par axe, en catégorie de coup (best … blunder). Axes : ouverture, milieu
+    et finale (phase du coup) ; tactique (après l'ouverture, le meilleur coup a un motif
+    tactique) et stratégie (après l'ouverture, sans motif). Note = première catégorie dont la
+    précision au seuil de perte (_GRADE_LOSSES) est atteinte par la précision moyenne par coup,
+    sinon « blunder » ; None si l'axe n'a aucun coup."""
     groups = {axis: [] for axis in AXES}
     for p in plies:
         if p.color != color:
             continue
-        axis = "opening" if p.phase == "opening" else "tactics" if p.motifs else "strategy"
-        groups[axis].append(_accuracy(_effective_loss(p)))
-    stars = {}
+        accuracy = _accuracy(_effective_loss(p))
+        groups[p.phase].append(accuracy)
+        if p.phase != "opening":
+            groups["tactics" if p.motifs else "strategy"].append(accuracy)
+    grades = {}
     for axis, values in groups.items():
-        mean = sum(values) / len(values) if values else None
-        stars[axis] = None if mean is None else 1 + sum(mean >= t for t in _STAR_THRESHOLDS)
-    return stars
+        if not values:
+            grades[axis] = None
+            continue
+        mean = sum(values) / len(values)
+        grades[axis] = next((q for loss, q in _GRADE_LOSSES if mean >= _accuracy(loss)), "blunder")
+    return grades
 
 
 def summarize(analysis: GameAnalysis) -> dict:

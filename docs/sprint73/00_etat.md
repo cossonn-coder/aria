@@ -28,6 +28,12 @@ la ligne « 🎯 Précision » n'apparaît plus que dans l'échiquier.
     un motif tactique (`motifs`) ; stratégie = le reste. Note = moyenne de la précision Lichess
     par coup ; ★ à partir de 60 %, une de plus par tranche de 10 points (≥ 90 % → 5) — barème
     choisi par Claude Code, à corriger si Nico le veut ; « — » sans coup.
+- 2026-12-03 (Nico) : pas d'étoiles. Chaque axe est noté par une icône de coup, de 🔵 meilleur à
+  ⚫ gaffe (6 niveaux ; brillant et manqué restent des compteurs). Cinq axes : ouverture, tactique,
+  stratégie, milieu, finale. Note = icône du coup dont la perte donnerait la précision moyenne de
+  l'axe : seuils de perte 1 / 3 / 10 / 20 / 30 pts, soit ≈ 96 / 87 / 64 / 40 / 25 % [formule
+  Lichess]. Tactique et stratégie = coups après l'ouverture. Ensuite : `/conception` de la refonte
+  des statistiques de joueur.
 
 ## Tronçons
 
@@ -42,4 +48,5 @@ la ligne « 🎯 Précision » n'apparaît plus que dans l'échiquier.
 Lire : `CLAUDE.md`, ce fichier. Tronçon 01 validé en live (partie serg1234565 du 2026-12-03).
 Tronçon 02 fait (677 tests verts) : `move_counts` / `axis_stars` (`chess_coach/summary.py`),
 `_curve_caption` sans Bilan. Vérif VM sur serg1234565 : 18 coups, toi 13 meilleurs · 3 excellents
-· 1 bon · 1 imprécision ; adversaire 9 · 2 · 4 · 2 ; notes 5 ★ partout. Reste le run live (tronçon 03).
+· 1 bon · 1 imprécision ; adversaire 9 · 2 · 4 · 2 ; notes : Ouverture ✳️ · Tactique 🔵 · Stratégie 🔵 · Milieu 🔵 · Finale —. Reste le run live
+(tronçon 03), puis `/conception` refonte des statistiques de joueur.

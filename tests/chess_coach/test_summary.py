@@ -9,7 +9,7 @@ import pytest
 
 import chess_coach.summary as summary_mod
 from chess_coach.analysis import CriticalPosition, GameAnalysis, PlyAnalysis
-from chess_coach.summary import axis_stars, move_counts, story_line, story_plies, summarize, summary_text
+from chess_coach.summary import axis_grades, move_counts, story_line, story_plies, summarize, summary_text
 
 
 @pytest.fixture
@@ -200,7 +200,7 @@ def test_games_stats_section_keeps_openings_with_three_games():
 
 def test_move_counts_and_axis_stars(monkeypatch):
     """Sprint 73 : une catégorie par coup (correct coupé en excellent / bon, manqué = réponse
-    ≥ 10 pts à une erreur adverse ≥ 20 pts) ; une note de 1 à 5 par axe."""
+    ≥ 10 pts à une erreur adverse ≥ 20 pts) ; une note par axe en catégorie de coup."""
     monkeypatch.setattr(summary_mod, "is_brilliant", lambda *a: False)
     plies = [
         _ply(0, 1, "white", "e4", "e2e4", "correct", 2.0, 50.0, None),
@@ -219,5 +219,6 @@ def test_move_counts_and_axis_stars(monkeypatch):
     assert move_counts(plies, "black") == {
         "brilliant": 0, "best": 0, "excellent": 0, "good": 2, "inaccuracy": 0,
         "mistake": 1, "missed": 0, "blunder": 0}
-    # Ouverture : pertes 2 et 12 → précision moyenne ≈ 75 % → 3 ★ ; tactique : 100 % → 5 ★.
-    assert axis_stars(plies, "white") == {"opening": 3, "tactics": 5, "strategy": None}
+    # Ouverture : pertes 2 et 12 → précision moyenne ≈ 75 % → bon ; Nf3 meilleur, motif tactique.
+    assert axis_grades(plies, "white") == {"opening": "good", "tactics": "best", "strategy": None,
+                                           "middlegame": "best", "endgame": None}

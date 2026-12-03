@@ -40,7 +40,7 @@ from chess_coach.player_model import LABELS, MATE_LABELS, build_profile, game_op
 from chess_coach.render import (ALT_ARROW, CURVE_BEST, CURVE_CORRECT, CURVE_NEUTRAL, TRAP_ARROW, error_arrow,
                                 render_curve, render_position)
 from chess_coach.structure import structure_line
-from chess_coach.summary import (AXES, axis_stars, move_counts, nico_wins, story_line, story_plies, summarize,
+from chess_coach.summary import (AXES, axis_grades, move_counts, nico_wins, story_line, story_plies, summarize,
                                  summary_text)
 from config import config
 from cognition.cognitive_classifier import MOVE_CITE_RE, POSITION_CITE_RE, _SAN_MOVE_RE
@@ -1090,19 +1090,18 @@ def _fit_entry(entry: str, budget: int) -> str:
 _COUNT_LINES = (("brilliant", "💥 Brillants"), ("best", "🔵 Meilleurs"), ("excellent", "✳️ Excellents"),
                 ("good", "⚪ Bons"), ("inaccuracy", "🩷 Imprécisions"), ("mistake", "🔴 Erreurs"),
                 ("missed", "❓ Manqués"), ("blunder", "⚫ Gaffes"))
-_AXES_FR = {"opening": "Ouverture", "tactics": "Tactique", "strategy": "Stratégie"}
-
-
-def _stars(note: int | None) -> str:
-    """« ★★★★☆ » pour une note de 1 à 5, « — » sans note."""
-    return "—" if note is None else "★" * note + "☆" * (5 - note)
+_AXES_FR = {"opening": "Ouverture", "tactics": "Tactique", "strategy": "Stratégie",
+            "middlegame": "Milieu", "endgame": "Finale"}
+# Icône de la note d'un axe : même pastille que la catégorie de coup (ligne _COUNT_LINES).
+_GRADE_MARK = {key: label.split()[0] for key, label in _COUNT_LINES}
 
 
 def _curve_caption(title: str, url: str | None, summary: dict, analysis) -> str:
     """
     Légende de la courbe, seule image envoyée (sprint 71). Sprint 73 : que des chiffres,
     le texte du LLM reste dans l'échiquier. Titre et nombre de coups, précision des deux
-    camps, coups par catégorie « toi · adversaire », notes de Nico par axe, puis la ligne du
+    camps, coups par catégorie « toi · adversaire », notes de Nico par axe (icône de
+    catégorie de coup), puis la ligne du
     lien vers l'échiquier si `url` est connue.
     """
     color = analysis.nico_color
@@ -1111,8 +1110,10 @@ def _curve_caption(title: str, url: str | None, summary: dict, analysis) -> str:
     lines = [f"{title} — {analysis.plies[-1].move_number} coups"] + _accuracy_lines(summary)
     lines.append("toi · adversaire")
     lines += [f"{label} {nico[key]} · {opp[key]}" for key, label in _COUNT_LINES]
-    stars = axis_stars(analysis.plies, color)
-    lines.append(" · ".join(f"{_AXES_FR[axis]} {_stars(stars[axis])}" for axis in AXES))
+    grades = axis_grades(analysis.plies, color)
+    marks = {axis: _GRADE_MARK[grades[axis]] if grades[axis] else "—" for axis in AXES}
+    lines.append(" · ".join(f"{_AXES_FR[axis]} {marks[axis]}" for axis in AXES[:3]))
+    lines.append(" · ".join(f"{_AXES_FR[axis]} {marks[axis]}" for axis in AXES[3:]))
     if url:
         lines.append(f"{ANALYSIS_LINK_PREFIX}{url}")
     return "\n".join(lines)
