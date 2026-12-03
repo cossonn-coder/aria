@@ -13,6 +13,9 @@ class Config:
     # ── Telegram ──────────────────────────────────────────────────────────────
     telegram_bot_token: str = ""
     allowed_user_id: int = 0
+    # Nom du bot, posé au démarrage par TelegramInterface._post_init (sprint 71) :
+    # lu par le router d'échecs pour le lien vers l'échiquier.
+    bot_username: str = ""
 
     # ── Clés API ──────────────────────────────────────────────────────────────
     gemini_api_key: str = ""

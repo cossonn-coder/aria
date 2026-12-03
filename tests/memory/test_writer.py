@@ -354,9 +354,10 @@ def test_update_chess_game_accuracy_passes_only_accuracy(fake_col):
     assert fake_col.calls == [{"ids": ["chess_game_x"], "metadatas": [{"accuracy": 92.7}]}]
 
 
-def test_update_chess_game_minis_passes_only_minis_json(fake_col):
-    w.update_chess_game_minis("chess_game_x", '[{"ply": 3}]')
-    assert fake_col.calls == [{"ids": ["chess_game_x"], "metadatas": [{"minis_json": '[{"ply": 3}]'}]}]
+def test_update_chess_game_minis_passes_only_minis_json_and_report(fake_col):
+    w.update_chess_game_minis("chess_game_x", '[{"ply": 3}]', "texte complet")
+    assert fake_col.calls == [{"ids": ["chess_game_x"],
+                               "metadatas": [{"minis_json": '[{"ply": 3}]', "report_text": "texte complet"}]}]
 
 
 def test_update_chess_game_result_passes_only_result_and_outcome(fake_col):
@@ -392,3 +393,13 @@ def test_update_message_feedback_sets_reaction_and_comment(fake_col):
     assert fake_col.last_id == "tg_42_7"
     assert fake_col.last_meta["reaction"] == "👎"
     assert fake_col.last_meta["comment"] == "trop long"
+
+
+# ── Sprint 71 : retours 👍 / 👎 depuis l'échiquier ───────────────────────────
+
+def test_write_board_feedback_structural_fields(fake_col):
+    w.write_board_feedback("abc123", 14, "Légende", "Partie contre Bob, Position 1", "👎", "faux")
+    assert fake_col.last_id == "board_abc123_14"
+    meta = fake_col.last_meta
+    assert (meta["wing"], meta["room"], meta["type"]) == ("aria_feedback", "board", "sent_message")
+    assert meta["reaction"] == "👎" and meta["comment"] == "faux" and meta["reacted_at"]

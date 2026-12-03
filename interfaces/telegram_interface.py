@@ -104,6 +104,23 @@ def _glue(head: str, tail: str) -> str:
     return head + tail
 
 
+# Sprint 71 : ligne de légende posée par le router d'échecs (même préfixe que
+# ANALYSIS_LINK_PREFIX de chess_router), transformée ici en bouton.
+ANALYSIS_LINK_PREFIX = "♟ Voir l'analyse : "
+
+
+def _split_analysis_link(caption: str) -> tuple[str, str | None]:
+    """Retire de la légende la ligne « ♟ Voir l'analyse : <url> ».
+
+    Retourne (légende sans la ligne, url), ou (légende intacte, None) sans ligne de lien.
+    """
+    lines = caption.split("\n")
+    for i, line in enumerate(lines):
+        if line.startswith(ANALYSIS_LINK_PREFIX):
+            return "\n".join(lines[:i] + lines[i + 1:]), line.removeprefix(ANALYSIS_LINK_PREFIX).strip()
+    return caption, None
+
+
 # Marqueur posé par /reboot, lu au démarrage suivant pour annoncer le retour
 # (sprint 40). Constante module : surchargée en test.
 REBOOT_MARKER = Path.home() / ".aria" / "reboot_pending"
@@ -214,6 +231,8 @@ class TelegramInterface(BaseInterface):
         annonce du retour si le démarrage fait suite à un /reboot.
         """
         await self._remember_loop(application)
+        # Nom du bot pour les liens vers l'échiquier écrits par le router d'échecs (sprint 71).
+        config.bot_username = application.bot.username
         await application.bot.set_my_commands(
             [BotCommand(name, description) for name, description in meta_commands.COMMANDS.items()]
         )
@@ -739,18 +758,22 @@ class TelegramInterface(BaseInterface):
         if isinstance(message, dict) and message.get("type") == "images_text":
             for image in message.get("images", []):
                 path = image.get("path", "")
-                caption = image.get("caption", "") or ""
+                # Sprint 71 : la ligne du lien vers l'échiquier devient un bouton sous la photo.
+                caption, url = _split_analysis_link(image.get("caption", "") or "")
+                markup = (InlineKeyboardMarkup([[InlineKeyboardButton("♟ Voir l'analyse", url=url)]])
+                          if url else None)
                 if not (path and Path(path).exists()):
                     log.warning("telegram images_text: image introuvable, ignorée: %s", path)
                     continue
 
                 # Fichier rouvert à chaque tentative (cf. cas image ci-dessous).
-                async def _send_photo(path=path, caption=caption):
+                async def _send_photo(path=path, caption=caption, markup=markup):
                     with open(path, "rb") as photo:
                         return await self.app.bot.send_photo(
                             chat_id=chat_id,
                             photo=photo,
                             caption=caption[:1024] if caption else None,
+                            reply_markup=markup,
                         )
                 # Photo en échec définitif : sautée, la suite part quand même (#104).
                 try:

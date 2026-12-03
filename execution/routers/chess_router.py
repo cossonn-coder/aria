@@ -37,7 +37,7 @@ from chess_coach.level import accuracy_rank, category
 from chess_coach.live import trapping_replies
 from chess_coach.openings import opening_room
 from chess_coach.player_model import LABELS, MATE_LABELS, build_profile, game_opening_group
-from chess_coach.render import (ALT_ARROW, CURVE_BEST, CURVE_CORRECT, CURVE_NEUTRAL, PLAYED_ARROW, TRAP_ARROW, error_arrow,
+from chess_coach.render import (ALT_ARROW, CURVE_BEST, CURVE_CORRECT, CURVE_NEUTRAL, TRAP_ARROW, error_arrow,
                                 render_curve, render_position)
 from chess_coach.structure import structure_line
 from chess_coach.summary import nico_wins, story_line, story_plies, summarize, summary_text
@@ -1027,6 +1027,9 @@ _SENTENCE_END_RE = re.compile(r"[.!?…](?=\s|$)")
 # Limite Telegram d'une légende de photo.
 _CAPTION_MAX = 1024
 
+# Sprint 71 : ligne du lien vers l'échiquier, transformée en bouton par l'interface Telegram.
+ANALYSIS_LINK_PREFIX = "♟ Voir l'analyse : "
+
 
 def _fit_entry(entry: str, budget: int) -> str:
     """Entrée ≤ budget : coupée à la dernière phrase complète qui tient, puis « … »."""
@@ -1035,6 +1038,20 @@ def _fit_entry(entry: str, budget: int) -> str:
     head = entry[:budget - 2]
     ends = [m.end() for m in _SENTENCE_END_RE.finditer(head)]
     return (head[:ends[-1]] if ends else head).rstrip() + " …"
+
+
+def _curve_caption(title: str, llm_text: str, url: str | None) -> str:
+    """
+    Légende de la courbe, seule image envoyée (sprint 71) : titre, paragraphe
+    « Bilan » du LLM, puis la ligne du lien vers l'échiquier si `url` est connue.
+    Tient dans _CAPTION_MAX : le Bilan est coupé si besoin, jamais le lien.
+    """
+    link = f"\n{ANALYSIS_LINK_PREFIX}{url}" if url else ""
+    match = _LEVEL_RE.search(llm_text)
+    bilan = llm_text[match.start():].split("\n\n")[0].strip() if match else ""
+    if bilan:
+        bilan = "\n" + _fit_entry(bilan, _CAPTION_MAX - len(title) - len(link) - 1)
+    return title + bilan + link
 
 
 def _split_entries(text: str, images: list) -> tuple:
@@ -1383,9 +1400,8 @@ class ChessExecutionRouter(BaseRouter):
     def _execute_many(self, games: list[str], metadata: dict) -> dict:
         """Une analyse complète par partie, puis fusion en une seule réponse.
 
-        Images concaténées (légende préfixée « Partie k — »), puis un bloc de
-        texte par partie sous son titre ; une partie illisible ou déjà envoyée
-        tient une ligne.
+        Une courbe par partie analysée (légende préfixée « Partie k — ») ; une
+        partie illisible ou déjà envoyée tient une ligne de texte.
         """
         texts, images, ok = [], [], 0
         known = self._known_games()
@@ -1418,9 +1434,6 @@ class ChessExecutionRouter(BaseRouter):
             known[f"chess_game_{game_hash}"] = {}
             known.pop(replaces, None)
             ok += 1
-            h = analysis.headers
-            title = f"Partie {k} — {h.get('White', '?')} – {h.get('Black', '?')} ({h.get('Result', '*')})"
-            texts.append(f"{title}\n{result['text']}")
             images += [{**img, "caption": f"Partie {k} — {img['caption']}"} for img in result["images"]]
         log.info("chess_router multi games=%d ok=%d", len(games), ok)
         return {"text": "\n\n".join(texts), "images": images}
@@ -1434,7 +1447,9 @@ class ChessExecutionRouter(BaseRouter):
         # Sprint 68 : secondes par étape, journalisées en fin de pipeline (chess_timing).
         durations = {}
         start = time.monotonic()
-        # ── Diagrammes : un PNG par position critique ────────────────────────
+        # ── Légendes des positions critiques ─────────────────────────────────
+        # Sprint 71 : plus de PNG par position (seule la courbe part sur Telegram) ;
+        # `images` ne porte que les légendes, recopiées dans les miniatures de la fiche.
         out_dir = Path(config.image_output_dir) / "chess"
         out_dir.mkdir(parents=True, exist_ok=True)
         images = []
@@ -1447,16 +1462,6 @@ class ChessExecutionRouter(BaseRouter):
         thinks = [(p, t, verdict(p, elo)) for p, t in long_thinks(analysis.plies, times, analysis.nico_color)]
         think_of = {p.ply: (t, v) for p, t, v in thinks}
         for i, critical in enumerate(analysis.critical, 1):
-            out_path = out_dir / f"{uuid4().hex[:8]}_{i}.png"
-            # Sorte d : 2e flèche pour le coup explosif, cyan s'il est piégeant, sinon orange.
-            alt_uci = critical.explosive.uci if critical.kind == "d" else None
-            # Sortes a et b : le coup joué est une erreur, sa flèche en dit la gravité.
-            played_color = error_arrow(critical.ply.loss) if critical.kind in ("a", "b") else PLAYED_ARROW
-            render_position(critical.ply.fen_before, analysis.nico_color,
-                            critical.ply.best_uci, str(out_path), alt_uci=alt_uci,
-                            played_uci=critical.ply.uci,
-                            best_line_uci=critical.ply.pv_uci[:3], played_color=played_color,
-                            alt_color=TRAP_ARROW if _trap_replies(critical) else ALT_ARROW)
             # La variante est écrite sous la ligne factuelle dès la création de la
             # légende : elle survit au repli chess_caption_split FALLBACK.
             caption = _caption(i, critical, analysis.plies)
@@ -1467,7 +1472,7 @@ class ChessExecutionRouter(BaseRouter):
             if critical.ply.ply in think_of:
                 seconds, think_verdict = think_of[critical.ply.ply]
                 caption += f"\n⏱️ réfléchi {seconds:.0f} s" + (f" · {think_verdict}" if think_verdict else "")
-            images.append({"path": str(out_path), "caption": caption})
+            images.append({"caption": caption})
             minis.append(_critical_mini(critical))
         # Autres réflexions longues : positions numérotées à la suite des critiques ;
         # elles reçoivent une entrée LLM « Pour jouer vite : » (avant _split_entries).
@@ -1475,10 +1480,7 @@ class ChessExecutionRouter(BaseRouter):
         extra_thinks = [(p, t, v) for p, t, v in thinks if p.ply not in critical_plies]
         for p, seconds, think_verdict in extra_thinks:
             index = len(images) + 1
-            out_path = out_dir / f"{uuid4().hex[:8]}_{index}.png"
-            render_position(p.fen_before, analysis.nico_color, p.best_uci, str(out_path),
-                            played_uci=p.uci, best_line_uci=p.pv_uci[:3])
-            images.append({"path": str(out_path), "caption": _think_caption(index, p, seconds, think_verdict)})
+            images.append({"caption": _think_caption(index, p, seconds, think_verdict)})
             minis.append(_mini(p, "think", [("Meilleur coup", p.pv_san)]))
 
         durations["diagrammes"], start = time.monotonic() - start, time.monotonic()
@@ -1551,29 +1553,15 @@ class ChessExecutionRouter(BaseRouter):
         # découpage (le LLM n'a pas d'entrée « Position » pour elle), avant la courbe.
         if ideas:
             p = ideas[0].first
-            mini_path = out_dir / f"{uuid4().hex[:8]}_conversion.png"
-            render_position(p.fen_before, analysis.nico_color, p.best_uci, str(mini_path),
-                            played_uci=p.uci, best_line_uci=p.pv_uci[:3])
-            images.append({"path": str(mini_path), "caption": _conversion_caption(ideas[0])})
+            images.append({"caption": _conversion_caption(ideas[0])})
             minis.append(_mini(p, "conversion", [("Meilleur coup", p.pv_san)]))
-        # Légendes finales (entrées du LLM comprises) recopiées dans les miniatures, puis
-        # posées sur la fiche (non bloquant) : seulement si la fiche est en base.
+        # Légendes finales (entrées du LLM comprises) recopiées dans les miniatures.
         for mini, image in zip(minis, images):
             mini["caption"] = image["caption"]
-        if written:
-            try:
-                update_chess_game_minis(f"chess_game_{game_hash}", json.dumps(minis, ensure_ascii=False))
-                log.info("chess_minis_write OK hash=%s minis=%d", game_hash, len(minis))
-            except Exception:
-                log.exception("chess_minis_write ERROR hash=%s", game_hash)
-        durations["miniatures"], start = time.monotonic() - start, time.monotonic()
-        # La courbe, ajoutée après ce découpage, reste la dernière image avant le bilan.
         curve_path = out_dir / f"{uuid4().hex[:8]}_curve.png"
         render_curve(nico_wins(analysis.plies, analysis.nico_color),
                      [p.move_number for p in analysis.plies], _point_colors(analysis), str(curve_path))
-        images.append({"path": str(curve_path), "caption": "Courbe de la partie : % de gain de Nico"})
-        durations["courbe"] = time.monotonic() - start
-        log.info("chess_timing %s", " ".join(f"{k}={v:.1f}s" for k, v in durations.items()))
+        durations["courbe"], start = time.monotonic() - start, time.monotonic()
         moves_line = _moves_line(summary, analysis)
         if moves_line:
             text += "\n\n" + moves_line
@@ -1582,7 +1570,21 @@ class ChessExecutionRouter(BaseRouter):
         # Rang de la précision : toujours la dernière ligne (fiches déjà chargées, courante incluse).
         if summary["accuracy"] is not None and games is not None:
             text += "\n\n" + _rank_line(summary, games)
-        return {"text": text, "images": images}
+        # Sprint 71 : miniatures et texte complet posés sur la fiche pour l'échiquier
+        # (non bloquant), seulement si la fiche est en base.
+        if written:
+            try:
+                update_chess_game_minis(f"chess_game_{game_hash}", json.dumps(minis, ensure_ascii=False), text)
+                log.info("chess_minis_write OK hash=%s minis=%d", game_hash, len(minis))
+            except Exception:
+                log.exception("chess_minis_write ERROR hash=%s", game_hash)
+        durations["miniatures"] = time.monotonic() - start
+        log.info("chess_timing %s", " ".join(f"{k}={v:.1f}s" for k, v in durations.items()))
+        # Telegram ne reçoit que la courbe : titre, Bilan et lien vers l'échiquier en légende.
+        url = (f"https://t.me/{config.bot_username}?startapp={game_hash}"
+               if written and config.bot_username else None)
+        caption = _curve_caption(title, rest, url)
+        return {"text": "", "images": [{"path": str(curve_path), "caption": caption}]}
 
     def _build_enriched(self, analysis, message: str, anchor: str, summary: dict,
                         story: str, history: str | None = None, conversion: str | None = None,
@@ -1713,7 +1715,7 @@ class ChessExecutionRouter(BaseRouter):
             "de la variante : elle est affichée sous le diagramme ; au plus un chiffre "
             "réduit à « 50 % → 37 % », ou aucun ; chaque entrée commence en début de ligne par "
             "« Position N — » et ne recopie pas la ligne « coup … joué … meilleur … » "
-            "(elle est déjà sous le diagramme) ; puis une ligne « Bilan : » de 3 à 5 phrases : part "
+            "(elle est déjà sous le diagramme) ; puis une ligne « Bilan : » de 2 à 3 phrases : part "
             "de la ligne « Déroulé (données) », relie la partie aux idées d'ouverture et de position, "
             "dis quoi travailler, en t'appuyant sur "
             "la ligne « Niveau (données) » et, si présente, la ligne « Historique (données) ». Les "

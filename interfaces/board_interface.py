@@ -7,8 +7,9 @@
 # enchaîne les passes ×1, ×2, ×4 sur la dernière position reçue ; une
 # nouvelle position abandonne la passe en cours. Le résultat de chaque position
 # est gardé : y revenir le rend aussitôt et reprend aux passes restantes (sprint 49).
-# Hors kernel : aucune écriture mémoire, aucun router, aucun LLM. Sprint 52 : lecture
-# seule des fiches chess_game par une méthode du bridge injectée (historique /game).
+# Hors kernel : aucun router, aucun LLM. Sprint 52 : lecture seule des fiches chess_game
+# par une méthode du bridge injectée (historique /game). Seule écriture mémoire : les
+# retours 👍 / 👎 sur les fiches (sprint 71, route /feedback), via memory.writer.
 
 import hashlib
 import json
@@ -33,6 +34,7 @@ from chess_coach.summary import _COLOR_FR, _effective_loss, _game_accuracy, _mov
 from config import config
 from interfaces.meta_commands import RECENT_GAMES, _game_date_key
 from logger import get_logger
+from memory.writer import write_board_feedback
 
 log = get_logger(__name__)
 
@@ -238,6 +240,8 @@ def stored_game(fiche: dict, games: list) -> dict:
     initiale, en-têtes depuis les métadonnées) et playing (camp de Nico). mates : None
     partout, la fiche ne stocke pas d'eval_*_cp. games : fiches lues pour l'historique.
     minis : miniatures rejouables de la fiche (sprint 66), [] pour les fiches antérieures.
+    report : texte complet du bilan (report_text, sprint 71), "" pour les fiches antérieures.
+    id : hash de la fiche (sans chess_game_), pour les retours 👍 / 👎 de la page (sprint 71).
     """
     plies = [SimpleNamespace(**p) for p in json.loads(fiche["plies_json"])]
     color = fiche["nico_color"]
@@ -262,7 +266,9 @@ def stored_game(fiche: dict, games: list) -> dict:
     return {"pgn": str(game), "playing": color, "wins": [round(w, 1) for w in wins],
             "mates": [None] * len(wins), "best": [p.best_san for p in plies] + [None],
             "history": game_history(game, plies, color, games),
-            "minis": json.loads(fiche.get("minis_json") or "[]")}
+            "minis": json.loads(fiche.get("minis_json") or "[]"),
+            "report": fiche.get("report_text") or "",
+            "id": fiche["id"].removeprefix("chess_game_")}
 
 
 # Stockfish de /eval (sprint 68) : ouvert au premier appel, gardé ensuite ; le verrou
@@ -341,7 +347,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(404, b"", "text/plain")
 
     def do_POST(self):
-        if self.path not in ("/position", "/game", "/stored", "/eval", "/send", "/accuracy"):
+        if self.path not in ("/position", "/game", "/stored", "/eval", "/send", "/accuracy", "/feedback"):
             self._send(404, b"", "text/plain")
             return
         data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -353,6 +359,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/stored":
             self._stored(data["id"])
+            return
+        if self.path == "/feedback":
+            self._feedback(data["id"], int(data["ply"]), data["reaction"], data.get("comment", ""))
             return
         if self.path == "/accuracy":
             self._json(line_accuracy(data["wins"], data["best"], data["first"]))
@@ -402,6 +411,27 @@ class _Handler(BaseHTTPRequestHandler):
         result = stored_game(fiche, games)
         log.info(f"board_stored id={game_hash} plies={len(result['wins']) - 1} minis={len(result['minis'])}")
         self._json(result)
+
+    def _feedback(self, game_hash: str, ply: int, reaction: str, comment: str):
+        """Retour 👍 / 👎 de Nico sur la miniature ply d'une fiche (sprint 71) ; 404 si la
+        fiche ou la miniature manque. Document = légende de la miniature."""
+        load_games = self.server.load_games
+        games = load_games() if load_games is not None else []
+        fiche = next((g for g in games if g["id"] == "chess_game_" + game_hash), None)
+        minis = json.loads(fiche.get("minis_json") or "[]") if fiche is not None else []
+        mini = next((m for m in minis if m["ply"] == ply), None)
+        if mini is None:
+            self._send(404, json.dumps({"error": "fiche introuvable"}).encode(), "application/json")
+            return
+        # En-tête de la carte, comme la page : partie rejouée depuis la position initiale,
+        # ply demi-coups joués → numéro de coup et camp au trait.
+        rank = sum(1 for m in minis if m.get("kind") != "conversion" and m["ply"] <= ply)
+        name = "Conversion" if mini.get("kind") == "conversion" else f"Position {rank}"
+        header = f"{name} — coup {ply // 2 + 1} ({'blancs' if ply % 2 == 0 else 'noirs'})"
+        request = f"Partie contre {fiche.get('opponent') or '?'} {fiche.get('date') or ''}, {header}"
+        write_board_feedback(game_hash, ply, mini["caption"], request, reaction, comment)
+        log.info(f"board_feedback id={game_hash} ply={ply} reaction={reaction}")
+        self._json({"ok": True})
 
     def _history(self, game, plies: list, playing: str) -> list[str]:
         """Historique de la partie ; [] sans lecteur de fiches ou si la lecture échoue

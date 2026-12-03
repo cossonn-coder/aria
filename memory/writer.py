@@ -192,14 +192,15 @@ def update_chess_game_accuracy(doc_id: str, accuracy: float) -> None:
     col.update(ids=[doc_id], metadatas=[{"accuracy": accuracy}])
 
 
-def update_chess_game_minis(doc_id: str, minis_json: str) -> None:
+def update_chess_game_minis(doc_id: str, minis_json: str, report_text: str) -> None:
     """
-    Pose les miniatures rejouables sur la fiche d'une partie (sprint 66), après le LLM
-    dont elles portent le Pourquoi. ChromaDB fusionne les métadonnées : le reste de la
-    fiche est intact, sans ré-embedding.
+    Pose les miniatures rejouables (sprint 66) et le texte complet de l'analyse
+    (sprint 71, lu par l'échiquier) sur la fiche d'une partie, après le LLM dont ils
+    portent le Pourquoi et le Bilan. ChromaDB fusionne les métadonnées : le reste de
+    la fiche est intact, sans ré-embedding.
     """
     col = get_collection(config.mempalace_path)
-    col.update(ids=[doc_id], metadatas=[{"minis_json": minis_json}])
+    col.update(ids=[doc_id], metadatas=[{"minis_json": minis_json, "report_text": report_text}])
 
 
 def update_chess_game_result(doc_id: str, result: str, outcome: str) -> None:
@@ -358,6 +359,36 @@ def update_message_feedback(chat_id: int, message_id: int, reaction: str, commen
     if comment is not None:
         meta["comment"] = comment
     col.update(ids=[f"tg_{chat_id}_{message_id}"], metadatas=[meta])
+
+
+def write_board_feedback(game_id: str, ply: int, text: str, request: str, reaction: str, comment: str) -> None:
+    """
+    Retour 👍 / 👎 de Nico sur une fiche de l'échiquier (sprint 71), dans
+    aria_feedback, room board. Même type que les messages Telegram : le rapport
+    /amelioration le lit sans changement.
+
+    doc_id déterministe board_<hash de la partie>_<ply> : un nouveau retour sur la
+    même fiche remplace le précédent (upsert). Le retour est posé d'un coup :
+    timestamp et reacted_at valent l'instant présent. wing / room / type
+    structurels, posés en dernier (invariant W4).
+    """
+    col = get_collection(config.mempalace_path)
+    doc_id = f"board_{game_id}_{ply}"
+    now = _now_iso()
+
+    meta = {
+        "kind": "board",
+        "request": request,
+        "reaction": reaction,
+        "comment": comment,
+        "timestamp": now,
+        "reacted_at": now,
+        "wing": "aria_feedback",
+        "room": "board",
+        "type": "sent_message",
+    }
+    _validate(meta)
+    col.upsert(documents=[text], ids=[doc_id], metadatas=[meta])
 
 
 # ── Écriture conversationnelle (tours user/assistant) ────────────────────────

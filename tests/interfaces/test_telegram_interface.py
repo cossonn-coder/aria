@@ -62,6 +62,29 @@ async def test_send_images_text_sends_photos_then_text(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_analysis_link_line_becomes_button(tmp_path):
+    # Sprint 71 : la ligne « ♟ Voir l'analyse : <url> » quitte la légende et devient un bouton.
+    path = tmp_path / "curve.png"
+    path.write_bytes(b"png")
+    url = "https://t.me/aria_bot?startapp=0123456789abcdef"
+    iface = TelegramInterface(kernel=MagicMock(), token="x")
+    iface.app = MagicMock()
+    iface.app.bot.send_photo = AsyncMock()
+
+    await iface.send(42, {
+        "type": "images_text",
+        "images": [{"path": str(path), "caption": f"Partie contre Ami\nBilan : bien.\n♟ Voir l'analyse : {url}"}],
+        "text": "",
+    })
+
+    kwargs = iface.app.bot.send_photo.await_args.kwargs
+    assert kwargs["caption"] == "Partie contre Ami\nBilan : bien."
+    button = kwargs["reply_markup"].inline_keyboard[0][0]
+    assert (button.text, button.url) == ("♟ Voir l'analyse", url)
+    iface.app.bot.send_message.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_send_failure_is_kept_and_delivered_before_next_reply():
     # Sprint 29 : réessais épuisés → pas d'exception, réponse mise en attente,
     # puis livrée (après avertissement) avant la réponse suivante.
@@ -276,8 +299,11 @@ async def test_post_init_with_marker_announces_back(monkeypatch, tmp_path):
     marker.touch()
     monkeypatch.setattr(telegram_interface, "REBOOT_MARKER", marker)
     monkeypatch.setattr(telegram_interface.config, "allowed_user_id", 777)
+    # Sprint 71 : _post_init pose config.bot_username, restauré après le test.
+    monkeypatch.setattr(telegram_interface.config, "bot_username", "")
     iface = TelegramInterface(kernel=MagicMock(), token="x")
     application = MagicMock()
+    application.bot.username = "aria_bot"
     application.bot.set_my_commands = AsyncMock()
     application.bot.send_message = AsyncMock()
 
@@ -286,6 +312,7 @@ async def test_post_init_with_marker_announces_back(monkeypatch, tmp_path):
     application.bot.send_message.assert_awaited_once_with(chat_id=777, text="✅ De retour.")
     assert not marker.exists()
     application.bot.set_my_commands.assert_awaited_once()
+    assert telegram_interface.config.bot_username == "aria_bot"
 
 
 @pytest.mark.asyncio

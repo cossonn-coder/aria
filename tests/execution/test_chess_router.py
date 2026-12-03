@@ -45,6 +45,25 @@ def no_played_facts(monkeypatch):
     monkeypatch.setattr(chess_router_mod, "_played_facts", lambda analysis, p: p.san)
 
 
+@pytest.fixture(autouse=True)
+def saved(monkeypatch):
+    # Sprint 71 : légendes des positions et texte complet ne partent plus sur Telegram,
+    # ils sont posés sur la fiche (miniatures + report_text) : on les lit ici.
+    write = MagicMock()
+    monkeypatch.setattr(chess_router_mod, "update_chess_game_minis", write)
+    return write
+
+
+def _captions(saved) -> list:
+    """Légendes des positions, telles que posées sur la fiche (miniatures)."""
+    return [m["caption"] for m in json.loads(saved.call_args.args[1])]
+
+
+def _report(saved) -> str:
+    """Texte complet de l'analyse, tel que posé sur la fiche (report_text)."""
+    return saved.call_args.args[2]
+
+
 def _season_game(doc_id):
     """Fiche saison 1 minimale (clé difficulty, 20 demi-coups)."""
     plies = [{"color": "black", "move_number": 20, "san": "Nf6", "loss": 0.0, "win_before": 50.0,
@@ -82,8 +101,9 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
     )
 
     delegated = llm_exec.execute.call_args.args[0]
+    doc_id, minis_json, report = write_minis.call_args.args
     # Ligne déterministe (tronçon 08) entre le texte LLM et le bloc Progression.
-    assert result["text"].startswith(
+    assert report.startswith(
         "explication\n➖ Issue inconnue : creux 30 % au coup 19, pic 50 % au coup 17. "
         "Tournants : coups 17...Ng4+ (−20 pts) et 19...a6 (−20 pts).\n\n🎯 Précision : toi 41 % (1307)\n"
         "Meilleurs coups : toi 0/2 · adversaire 0/0\nErreurs : toi 2 erreurs · adversaire aucune\n"
@@ -92,13 +112,16 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
         "🟠 explosif / brillant 0 · 🩵 piège 0 · 🟢 meilleur coup du moteur\n\n"
         "🎮 Progression — saison 1, partie 2")
     # Sprint 52 : le rang de la précision est la dernière ligne du message.
-    assert result["text"].endswith(
+    assert report.endswith(
         "\n\n🏅 Précision 41 % : 2e sur 2 en cadence inconnue, partie courte (≤ 25 coups)")
     assert "précision Nico : 41 %" in delegated["content"]
     assert "Historique (données) : 2 parties saison 1, classement global" in delegated["content"]
-    assert len(result["images"]) == 3
-    assert result["images"][-1]["caption"] == "Courbe de la partie : % de gain de Nico"
-    assert result["images"][0]["caption"].startswith("Position 1 — coup 17 (noirs) : joué 🔴 17...Ng4+")
+    # Sprint 71 : seule la courbe part, sans texte ; LLM sans Bilan → légende = titre.
+    assert result["text"] == ""
+    assert result["images"][0]["caption"] == "explication"
+    assert len(result["images"]) == 1
+    minis = json.loads(minis_json)
+    assert minis[0]["caption"].startswith("Position 1 — coup 17 (noirs) : joué 🔴 17...Ng4+")
     assert delegated["op_type"] == "reasoning"
     assert "skip_intent" not in delegated["metadata"]
     assert "Position 1" in delegated["content"]
@@ -106,7 +129,7 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
     assert delegated["content"].startswith("Partie contre Ami\n[Analyse Stockfish")
     assert "1re ligne exacte « Partie contre Ami »" in delegated["content"]
     assert "Niveau (données)" in delegated["content"]
-    assert "une ligne « Bilan : » de 3 à 5 phrases" in delegated["content"]
+    assert "une ligne « Bilan : » de 2 à 3 phrases" in delegated["content"]
     # Sprint 46 : l'entrée est un plan, nombre exact d'entrées, sans historique.
     assert "commence par « Plan : »" in delegated["content"]
     assert "  structure : " in delegated["content"]
@@ -114,7 +137,7 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
     assert "de Position 1 à Position 2, aucune omise" in delegated["content"]
     assert delegated["metadata"]["skip_history"] is True
     assert delegated["metadata"]["skip_memory"] is True
-    assert result["images"][0]["caption"].endswith("\nVariante : 17...d6 ; 18.Nf3.")
+    assert minis[0]["caption"].endswith("\nVariante : 17...d6 ; 18.Nf3.")
     assert "axes de travail" not in delegated["content"]
     # Faits calculés depuis le FEN (après 1.e4) : matériel égal, rien d'attaqué.
     assert "  matériel : égal\n  attaquées : aucune" in delegated["content"]
@@ -125,17 +148,14 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
     assert "idées classiques de cette ouverture" not in delegated["content"]
     write_game.assert_called_once()
     assert write_game.call_args.kwargs["extra"]["nico_color"] == "black"
-    # Sprint 66 : miniatures posées sur la fiche, 1re entrée = 1re image (courbe exclue).
-    doc_id, minis_json = write_minis.call_args.args
-    minis = json.loads(minis_json)
+    # Sprint 66 : miniatures posées sur la fiche, une par position.
     assert doc_id == current
     assert len(minis) == 2
     assert (minis[0]["ply"], minis[0]["best"]) == (1, "d6")
-    assert minis[0]["caption"] == result["images"][0]["caption"]
     assert minis[0]["lines"] == [{"label": "Meilleur coup", "sans": ["d6", "Nf3"]}]
 
 
-def test_explosive_position_caption_arrow_and_enriched(monkeypatch, tmp_path):
+def test_explosive_position_caption_and_enriched(monkeypatch, tmp_path, saved):
     # Sorte d construite à la main : 4...Nf6 joué, 4...Qh4!? explosif.
     ply = _ply(7, 4, "Nf6", "Nc6", "b8c6")
     # Position où 4...Qh4 et 5.Nxh4 sont légaux (les faits rejouent la ligne).
@@ -154,9 +174,7 @@ def test_explosive_position_caption_arrow_and_enriched(monkeypatch, tmp_path):
         headers={"Opening": "Scotch Gambit"}, nico_color="black", color_source="header", plies=[ply],
         critical=[CriticalPosition(kind="d", ply=ply, score=12.0, explosive=explosive)],
     )
-    render = MagicMock(side_effect=lambda *a, **k: a[3])
     monkeypatch.setattr(chess_router_mod, "analyze", lambda *a: analysis)
-    monkeypatch.setattr(chess_router_mod, "render_position", render)
     monkeypatch.setattr(chess_router_mod.config, "image_output_dir", str(tmp_path))
     monkeypatch.setattr(chess_router_mod, "write_chess_game", MagicMock())
     llm_exec = MagicMock()
@@ -164,18 +182,16 @@ def test_explosive_position_caption_arrow_and_enriched(monkeypatch, tmp_path):
     bridge = MagicMock()
     bridge.load_chess_games.return_value = []
 
-    result = ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
+    ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
         {"op_type": "chess_analysis", "content": "1. e4", "metadata": {}}
     )
 
     content = llm_exec.execute.call_args.args[0]["content"]
-    assert result["images"][0]["caption"] == (
+    assert _captions(saved)[0] == (
         "Position 1 — coup 4 (noirs) : joué 🔴 4...Nf6, explosif 🟠 4...Qh4!? (meilleur 🟢 4...Nc6)\n"
         "Variante : 4...Qh4 attaque pion e4, cloue pion f2 sur Ke1 ; 5.Nxh4 prend Qh4, décloue pion f2 ; 5...e5.\n"
         "Variante du meilleur coup : 4...Nc6 ; 5.Bb5."
     )
-    assert render.call_args.kwargs["alt_uci"] == "d8h4"
-    assert render.call_args.kwargs["played_uci"] == ply.uci
     assert "Position 1 (occasion explosive)" in content
     assert "offre la dame (9) ; forçant : menace" in content
     assert "réponse humaine la plus probable : Nxh4 (62 %)" in content
@@ -227,7 +243,7 @@ def test_explosive_without_clear_advantage_renders(monkeypatch, tmp_path):
     assert "  variante :" not in content.split("[Consigne")[0]
 
 
-def test_turning_point_caption_and_enriched(monkeypatch, tmp_path):
+def test_turning_point_caption_and_enriched(monkeypatch, tmp_path, saved):
     # Sorte e : 7...h6? (erreur adverse) puni par 8.e5 (Nico blancs).
     error = PlyAnalysis(
         ply=0, move_number=7, color="black", san="h6", uci="h7h6",
@@ -257,12 +273,12 @@ def test_turning_point_caption_and_enriched(monkeypatch, tmp_path):
     bridge = MagicMock()
     bridge.load_chess_games.side_effect = RuntimeError("palace indisponible")
 
-    result = ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
+    ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
         {"op_type": "chess_analysis", "content": "1. e4", "metadata": {}}
     )
 
     content = llm_exec.execute.call_args.args[0]["content"]
-    assert result["images"][0]["caption"] == (
+    assert _captions(saved)[0] == (
         "Position 1 — coup 8 (blancs) : tournant après 🔴 7...h6?, joué 🔵 8.e5 (meilleur 🟢 8.e5)\n"
         "Variante : 8.e5 ; 8...d5 ; 9.exd6 prend pion d5."
     )
@@ -271,8 +287,8 @@ def test_turning_point_caption_and_enriched(monkeypatch, tmp_path):
     assert "variante : 8.e5 d5 9.exd6 (gain matériel)" in content
     assert "montre la variante qui la punit" in content
     # Conversion de la notation française résiduelle en sortie ; bridge en échec → pas de bloc.
-    assert result["text"].startswith("2.Qh5 Nxe5 Rae1 Be7, Cela\n➖ Issue inconnue ")
-    assert "\n\n🎯 Précision" in result["text"]
+    assert _report(saved).startswith("2.Qh5 Nxe5 Rae1 Be7, Cela\n➖ Issue inconnue ")
+    assert "\n\n🎯 Précision" in _report(saved)
     assert "Historique (données) :" not in content
 
 
@@ -459,37 +475,48 @@ def _run_with_llm_text(monkeypatch, tmp_path, llm_text):
     )
 
 
-def test_entries_move_to_captions(monkeypatch, tmp_path):
+def test_entries_move_to_captions(monkeypatch, tmp_path, saved):
+    monkeypatch.setattr(chess_router_mod.config, "bot_username", "aria_bot")
     llm = ("Partie contre Ami\n\nPosition 1 — Le fou devait parer l'échec.\n\n"
            "Position 2 — Nf6 développait avec tempo.\n\nBilan : solide. Peu d'erreurs.")
     result = _run_with_llm_text(monkeypatch, tmp_path, llm)
 
-    caps = [img["caption"] for img in result["images"]]
+    caps = _captions(saved)
     assert caps[0].startswith("Position 1 — coup 17 (noirs) : joué 🔴 17...Ng4+")
     assert caps[0].endswith("\nLe fou devait parer l'échec.")
     assert caps[1].endswith("\nNf6 développait avec tempo.")
-    assert "Position 1 —" not in result["text"] and "Position 2 —" not in result["text"]
-    assert result["text"].startswith(
+    report = _report(saved)
+    assert "Position 1 —" not in report and "Position 2 —" not in report
+    assert report.startswith(
         f"Partie contre Ami\n{_STORY}\n\nBilan : solide. Peu d'erreurs.\n\n🎯 ")
-    assert "\n\n🎮 Progression" in result["text"]
+    assert "\n\n🎮 Progression" in report
+    # Sprint 71 : Telegram reçoit la courbe seule, légende = titre + Bilan + lien vers l'échiquier.
+    game_hash = hashlib.sha256(b"a7a6a7a6").hexdigest()[:16]
+    assert result["text"] == ""
+    assert len(result["images"]) == 1 and result["images"][0]["path"].endswith("_curve.png")
+    assert result["images"][0]["caption"] == (
+        "Partie contre Ami\nBilan : solide. Peu d'erreurs.\n"
+        f"♟ Voir l'analyse : https://t.me/aria_bot?startapp={game_hash}")
 
 
-def test_missing_entry_keeps_current_behavior(monkeypatch, tmp_path):
+def test_missing_entry_keeps_current_behavior(monkeypatch, tmp_path, saved):
     llm = "Partie contre Ami\n\nPosition 1 — Le fou devait parer l'échec.\n\nBilan : solide."
     result = _run_with_llm_text(monkeypatch, tmp_path, llm)
 
-    assert result["text"].startswith(llm.replace("\n", f"\n{_STORY}\n", 1) + "\n\n🎯 ")
+    # Sprint 71 : le Bilan reste en légende de la courbe même en repli.
+    assert result["images"][0]["caption"] == "Partie contre Ami\nBilan : solide."
+    assert _report(saved).startswith(llm.replace("\n", f"\n{_STORY}\n", 1) + "\n\n🎯 ")
     # Repli : légende = ligne factuelle + ligne « Variante : » du code, rien d'autre.
-    assert result["images"][0]["caption"].count("\n") == 1
-    assert result["images"][1]["caption"].endswith("\nVariante : 19...Nf6 attaque pion e4 ; 20.Nf3.")
+    assert _captions(saved)[0].count("\n") == 1
+    assert _captions(saved)[1].endswith("\nVariante : 19...Nf6 attaque pion e4 ; 20.Nf3.")
 
 
-def test_long_entry_cut_at_last_sentence(monkeypatch, tmp_path):
+def test_long_entry_cut_at_last_sentence(monkeypatch, tmp_path, saved):
     long_entry = "Une phrase d'explication assez longue pour remplir. " * 30  # ~1500 car.
     llm = f"Partie contre Ami\nPosition 1 — {long_entry}\nPosition 2 — Court.\nBilan : solide."
-    result = _run_with_llm_text(monkeypatch, tmp_path, llm)
+    _run_with_llm_text(monkeypatch, tmp_path, llm)
 
-    caption = result["images"][0]["caption"]
+    caption = _captions(saved)[0]
     assert len(caption) <= 1024
     assert caption.endswith("remplir. …")
 
@@ -586,28 +613,6 @@ def test_caption_only_move_shows_second_best_gap():
     assert caption.endswith("2e meilleur coup : 72 % → 48 % (−24 pts)")
 
 
-def test_render_receives_first_three_pv_moves(monkeypatch, tmp_path):
-    ply = _ply(1, 17, "Ng4+", "d6", "d7d6")
-    ply.pv_uci = ["d7d6", "g1f3", "b8c6", "f1c4"]
-    analysis = GameAnalysis(headers={}, nico_color="black", color_source="header", plies=[ply],
-                            critical=[CriticalPosition(kind="a", ply=ply, score=ply.loss)])
-    render = MagicMock(side_effect=lambda *a, **k: a[3])
-    monkeypatch.setattr(chess_router_mod, "analyze", lambda *a: analysis)
-    monkeypatch.setattr(chess_router_mod, "render_position", render)
-    monkeypatch.setattr(chess_router_mod.config, "image_output_dir", str(tmp_path))
-    monkeypatch.setattr(chess_router_mod, "write_chess_game", MagicMock())
-    llm_exec = MagicMock()
-    llm_exec.execute.return_value = {"text": "explication"}
-    bridge = MagicMock()
-    bridge.load_chess_games.return_value = []
-
-    ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
-        {"op_type": "chess_analysis", "content": "1. e4", "metadata": {}}
-    )
-
-    assert render.call_args.kwargs["best_line_uci"] == ["d7d6", "g1f3", "b8c6"]
-
-
 def test_multi_games_grouped_answer(monkeypatch, tmp_path):
     def _analysis(white, uci):
         p = _ply(1, 17, "Ng4+", "d6", "d7d6")
@@ -632,10 +637,9 @@ def test_multi_games_grouped_answer(monkeypatch, tmp_path):
         {"op_type": "chess_analysis", "content": pgn, "metadata": {"chat_id": 42}}
     )
 
-    assert [i["caption"][:21] for i in result["images"]] == [
-        "Partie 1 — Position 1", "Partie 1 — Courbe de ", "Partie 2 — Position 1", "Partie 2 — Courbe de "]
-    assert result["text"].startswith("Partie 1 — A – staroflexeur (0-1)\nexplication")
-    assert "\n\nPartie 2 — B – staroflexeur (0-1)\nexplication" in result["text"]
+    # Sprint 71 : une courbe par partie, légende préfixée ; plus de bloc de texte par partie.
+    assert [i["caption"] for i in result["images"]] == ["Partie 1 — explication", "Partie 2 — explication"]
+    assert result["text"] == ""
     assert write_game.call_count == 2
 
 
@@ -687,7 +691,7 @@ def test_new_game_keeps_pipeline(monkeypatch, tmp_path):
 
     analyze.assert_called_once()
     write_game.assert_called_once()
-    assert len(result["images"]) == 2
+    assert len(result["images"]) == 1
 
 
 def test_multi_games_known_and_repeated(monkeypatch, tmp_path):
@@ -699,9 +703,8 @@ def test_multi_games_known_and_repeated(monkeypatch, tmp_path):
 
     assert analyze.call_count == 1
     assert write_game.call_count == 1
-    assert result["text"].startswith("Partie 1 — déjà envoyée\n\nPartie 2 — ")
-    assert result["text"].endswith("\n\nPartie 3 — déjà envoyée")
-    assert [i["caption"][:21] for i in result["images"]] == ["Partie 2 — Position 1", "Partie 2 — Courbe de "]
+    assert result["text"] == "Partie 1 — déjà envoyée\n\nPartie 3 — déjà envoyée"
+    assert [i["caption"] for i in result["images"]] == ["Partie 2 — explication"]
 
 
 def test_multi_games_all_known_text_only(monkeypatch, tmp_path):
@@ -833,13 +836,11 @@ def test_trap_line_without_mate():
     assert "\nPiège : 20.Bd8!? Si 20...Kg8 (40 %), 21.Nd3 e5, 80 % pour toi." in line
 
 
-def test_trap_position_is_cyan_and_llm_writes_plan_only(monkeypatch, tmp_path):
+def test_trap_position_llm_writes_plan_only(monkeypatch, tmp_path):
     critical = _trap_critical([_BXD8_MATE, _KG8_CALM])
     analysis = GameAnalysis(headers={}, nico_color="white", color_source="header",
                             plies=[critical.ply], critical=[critical])
-    render = MagicMock(side_effect=lambda *a, **k: a[3])
     monkeypatch.setattr(chess_router_mod, "analyze", lambda *a: analysis)
-    monkeypatch.setattr(chess_router_mod, "render_position", render)
     monkeypatch.setattr(chess_router_mod.config, "image_output_dir", str(tmp_path))
     monkeypatch.setattr(chess_router_mod, "write_chess_game", MagicMock())
     llm_exec = MagicMock()
@@ -852,34 +853,10 @@ def test_trap_position_is_cyan_and_llm_writes_plan_only(monkeypatch, tmp_path):
     )
 
     content = llm_exec.execute.call_args.args[0]["content"]
-    assert render.call_args.kwargs["alt_color"] == chess_router_mod.TRAP_ARROW
-    assert render.call_args.kwargs["played_color"] == chess_router_mod.PLAYED_ARROW
     assert "Position 1 (piège affiché)" in content
     assert "sans parler du piège ni de mat" in content
     assert "explosif 20.Bd8" not in content
     assert "pour chaque occasion explosive" not in content
-
-
-def test_error_played_arrow_takes_severity_color(monkeypatch, tmp_path):
-    ply = _ply(7, 4, "Nf6", "Nc6", "b8c6")
-    ply.loss = 25.0
-    analysis = GameAnalysis(headers={}, nico_color="black", color_source="header", plies=[ply],
-                            critical=[CriticalPosition(kind="a", ply=ply, score=25.0)])
-    render = MagicMock(side_effect=lambda *a, **k: a[3])
-    monkeypatch.setattr(chess_router_mod, "analyze", lambda *a: analysis)
-    monkeypatch.setattr(chess_router_mod, "render_position", render)
-    monkeypatch.setattr(chess_router_mod.config, "image_output_dir", str(tmp_path))
-    monkeypatch.setattr(chess_router_mod, "write_chess_game", MagicMock())
-    llm_exec = MagicMock()
-    llm_exec.execute.return_value = {"text": "explication"}
-    bridge = MagicMock()
-    bridge.load_chess_games.return_value = []
-
-    ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
-        {"op_type": "chess_analysis", "content": "1. e4", "metadata": {}}
-    )
-
-    assert render.call_args.kwargs["played_color"] == (215, 20, 35, 235)
 
 
 def _run_lost_game(monkeypatch, tmp_path):
@@ -905,12 +882,12 @@ def _run_lost_game(monkeypatch, tmp_path):
     return result, llm_exec.execute.call_args[0][0]
 
 
-def test_story_goes_to_llm_and_above_the_bilan(monkeypatch, tmp_path):
-    result, delegated = _run_lost_game(monkeypatch, tmp_path)
+def test_story_goes_to_llm_and_above_the_bilan(monkeypatch, tmp_path, saved):
+    _, delegated = _run_lost_game(monkeypatch, tmp_path)
 
     assert "Déroulé (données) : 📉 Défaite : " in delegated["content"]
     # Ordre : titre, déroulé, bilan, 🎯, Progression.
-    text = result["text"]
+    text = _report(saved)
     assert text.startswith("Partie contre Ami\n📉 Défaite : ")
     assert text.index("Bilan :") < text.index("🎯") < text.index("🎮 Progression")
 
@@ -982,7 +959,7 @@ def test_marks_key_counts_both_sides():
         "⚫ gaffe 0 / 0 · 🟠 explosif / brillant 1 · 🩵 piège 1 · 🟢 meilleur coup du moteur")
 
 
-def test_conversion_line_and_miniature_before_curve(monkeypatch, tmp_path):
+def test_conversion_line_and_miniature_before_curve(monkeypatch, tmp_path, saved):
     """Sprint 51 : partie perdue après 12 coups à 85 % : ligne Conversion sous le déroulé,
     miniature de l'idée principale juste avant la courbe."""
     from tests.chess_coach.test_conversion import conversion_plies
@@ -1001,25 +978,25 @@ def test_conversion_line_and_miniature_before_curve(monkeypatch, tmp_path):
     result = ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
         {"op_type": "chess_analysis", "content": "1. e4", "metadata": {}})
 
-    lines = result["text"].split("\n")
+    lines = _report(saved).split("\n")
     assert lines[1].startswith("📉 Défaite")
     assert lines[2].startswith("🔄 Conversion : 12 coups à 80 % ou plus")
     assert "Conversion (données) : 🔄 Conversion" in llm_exec.execute.call_args.args[0]["content"]
-    assert [img["caption"] for img in result["images"]] == [
-        "Conversion — coup 3 : idée répétée 🟢 3.Kd2 (activer le roi), proposée 3 fois ; joué ⚪ 3.b3",
-        "Courbe de la partie : % de gain de Nico"]
+    assert _captions(saved) == [
+        "Conversion — coup 3 : idée répétée 🟢 3.Kd2 (activer le roi), proposée 3 fois ; joué ⚪ 3.b3"]
+    assert [img["caption"] for img in result["images"]] == ["Partie contre Ami\nBilan : à travailler."]
 
 
-def test_game_without_clock_forbids_time_talk(monkeypatch, tmp_path):
+def test_game_without_clock_forbids_time_talk(monkeypatch, tmp_path, saved):
     """Sprint 51 : sans horloge, pas de ligne Temps et consigne interdisant la cause « temps »."""
-    result, delegated = _run_lost_game(monkeypatch, tmp_path)
+    _, delegated = _run_lost_game(monkeypatch, tmp_path)
 
     assert "aucune donnée de pendule : ne parle pas de gestion du temps" in delegated["content"]
     assert "Temps (données)" not in delegated["content"]
-    assert "⏱️" not in result["text"]
+    assert "⏱️" not in _report(saved)
 
 
-def test_long_think_outside_critical_gets_image_and_caption(monkeypatch, tmp_path):
+def test_long_think_outside_critical_gets_image_and_caption(monkeypatch, tmp_path, saved):
     """Sprint 51 : réflexion de 54 s hors position critique → Position 2 numérotée à la suite,
     légende « en 54 s », entrée LLM « Pour jouer vite : »."""
     plies = [_ply(1, 17, "Ng4+", "d6", "d7d6"), _ply(3, 18, "a6", "Nf6", "g8f6")]
@@ -1039,7 +1016,7 @@ def test_long_think_outside_critical_gets_image_and_caption(monkeypatch, tmp_pat
     bridge = MagicMock()
     bridge.load_chess_games.return_value = []
 
-    result = ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
+    ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
         {"op_type": "chess_analysis", "content": "1. e4", "metadata": {}})
 
     content = llm_exec.execute.call_args.args[0]["content"]
@@ -1047,11 +1024,11 @@ def test_long_think_outside_critical_gets_image_and_caption(monkeypatch, tmp_pat
     assert "de Position 1 à Position 2, aucune omise" in content
     assert "« Pour jouer vite : »" in content
     assert "Temps (données) : ⏱️ Temps : toi 32,0 s par coup." in content
-    captions = [img["caption"] for img in result["images"]]
-    assert len(captions) == 3
+    captions = _captions(saved)
+    assert len(captions) == 2
     assert captions[1].startswith("Position 2 — coup 18 (noirs) : joué 🔴 18...a6 en 54 s, meilleur 🟢 18...Nf6")
     assert captions[1].endswith("Pour jouer vite : jouer Nf6.")
-    assert "⏱️ Temps : toi 32,0 s par coup. Réflexions de 20 s ou plus : 18...a6 54 s." in result["text"]
+    assert "⏱️ Temps : toi 32,0 s par coup. Réflexions de 20 s ou plus : 18...a6 54 s." in _report(saved)
 
 
 def test_moves_line_shows_both_official_elo():
@@ -1178,7 +1155,7 @@ def test_variant_line_gives_point_and_refuted_defense():
     assert "Si 14...a5 (93 %) : 15.Bxb4+ Kd7 16.Ne5+ Ke6 ; si 15...axb4, 16.Rxa8." in line
 
 
-def test_enriched_gives_point_data_and_consigne(monkeypatch, tmp_path):
+def test_enriched_gives_point_data_and_consigne(monkeypatch, tmp_path, saved):
     critical = _point_critical()
     analysis = GameAnalysis(headers={"White": "staroflexeur"}, nico_color="white", color_source="header",
                             plies=[critical.ply], critical=[critical])
@@ -1199,7 +1176,7 @@ def test_enriched_gives_point_data_and_consigne(monkeypatch, tmp_path):
     assert "  pointe (données) : 14.Ba3 cloue Nb4 sur Ke7" in content
     assert "  défenses réfutées (données) : Si 14...a5 (93 %)" in content
     assert "[Consigne : pour chaque position qui a la ligne « pointe (données) »" in content
-    caption = result["images"][0]["caption"]
+    caption = _captions(saved)[0]
     assert "Pointe : 14.Ba3 cloue Nb4 sur Ke7" in caption and len(caption) <= 1024
 
 
