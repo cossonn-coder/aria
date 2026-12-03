@@ -196,13 +196,13 @@ def test_performance_line_with_last_five():
 # ── Sprint 53 : périodes et classement par précision ─────────────────────────
 
 def test_parse_period_args():
-    assert meta_commands.parse_period_args(["goring", "week"]) == ("goring", "week", None, False)
-    assert meta_commands.parse_period_args(["month"]) == ("", "month", None, False)
-    assert meta_commands.parse_period_args(["goring"]) == ("goring", None, None, False)
-    assert meta_commands.parse_period_args(["Année"]) == ("", "year", None, False)
+    assert meta_commands.parse_period_args(["goring", "week"]) == ("goring", "week", None, False, False)
+    assert meta_commands.parse_period_args(["month"]) == ("", "month", None, False, False)
+    assert meta_commands.parse_period_args(["goring"]) == ("goring", None, None, False, False)
+    assert meta_commands.parse_period_args(["Année"]) == ("", "year", None, False, False)
     # Sprint 64 : cadence et details à n'importe quelle place.
-    assert meta_commands.parse_period_args(["evans", "blitz", "week"]) == ("evans", "week", "blitz", False)
-    assert meta_commands.parse_period_args(["Détails", "rapide"]) == ("", None, "rapide", True)
+    assert meta_commands.parse_period_args(["evans", "blitz", "week"]) == ("evans", "week", "blitz", False, False)
+    assert meta_commands.parse_period_args(["Détails", "rapide"]) == ("", None, "rapide", True, False)
 
 
 def test_parties_text_week_stats_only_and_period_bilan():
@@ -403,9 +403,9 @@ def _precision_game(group="Dutch Defense", color="black", accuracy=80.0, opponen
 
 def test_parse_precision_args_mixed():
     assert meta_commands.parse_precision_args(["Phase", "noirs", "dutch", "blitz", "defense", "mois"]) == (
-        "phase", "dutch defense", "black", "month", "blitz")
-    assert meta_commands.parse_precision_args([]) == ("ouverture", "", None, "all", None)
-    assert meta_commands.parse_precision_args(["dutch", "blancs"]) == ("ouverture", "dutch", "white", "all", None)
+        "phase", "dutch defense", "black", "month", "blitz", False)
+    assert meta_commands.parse_precision_args([]) == ("ouverture", "", None, "all", None, False)
+    assert meta_commands.parse_precision_args(["dutch", "blancs"]) == ("ouverture", "dutch", "white", "all", None, False)
 
 
 def test_precision_opening_axis_gap_sort_and_mask():
@@ -441,3 +441,49 @@ def test_precision_endgame_axis():
     assert lines[-3:] == ["Dame : 🎯 100,0 % [15 coups] · adv. 100,0 % · écart +0,0 · 🔵",
                           "Générale : 🎯 100,0 % [15 coups] · adv. 100,0 % · écart +0,0 · 🔵",
                           "3 lignes masquées (moins de 5)"]
+
+
+# ── Sprint 74 : option « pire » ──────────────────────────────────────────────
+
+def test_parse_pire_anywhere():
+    assert meta_commands.parse_period_args(["dutch", "Pire", "blitz"]) == ("dutch", None, "blitz", False, True)
+    assert meta_commands.parse_period_args(["pire"]) == ("", None, None, False, True)
+    assert meta_commands.parse_precision_args(["pire"]) == (None, "", None, "all", None, True)
+    assert meta_commands.parse_precision_args(["phase", "pire", "noirs"]) == ("phase", "", "black", "all", None, True)
+
+
+def test_worst_openings_three_blocks():
+    games = [_precision_game(group="Dutch Defense", accuracy=70.0, opponent=80.0, outcome="loss") for _ in range(5)]
+    games += [_precision_game(group="Göring Gambit", color="white", accuracy=90.0, opponent=85.0) for _ in range(5)]
+    games += [_precision_game(group="Philidor Defense", accuracy=50.0, outcome="loss")]
+    blocks = meta_commands.worst_openings_text(games).split("\n\n")
+    assert [b.splitlines()[0] for b in blocks] == [
+        "📉 % de victoires :", "📉 Précision vs ta moyenne :", "📉 Écart vs adversaires :"]
+    assert "Philidor" not in "\n".join(blocks)
+    assert blocks[0].splitlines()[-1] == "Dutch Defense (noirs) : 0 V, 0 N, 5 D — 0 % [5 parties]"
+    # Moyenne générale (5 × 70 + 5 × 90 + 50) / 11 ≈ 77,3.
+    assert blocks[1].splitlines()[-1] == "Dutch Defense (noirs) : 🎯 70,0 % (−7,3 vs ta moyenne) [5 parties]"
+    assert blocks[2].splitlines()[-1] == (
+        "Dutch Defense (noirs) : 🎯 70,0 % · adv. 80,0 % · écart −10,0 [5 parties]")
+
+
+def test_precision_worst_all_axes():
+    games = [_precision_game(accuracy=70.0, opponent=80.0, n_moves=5) for _ in range(5)]
+    games += [_precision_game(group="Göring Gambit", color="white", phase="endgame", win_before=80.0, n_moves=5)
+              for _ in range(5)]
+    lines = meta_commands.precision_text(games, axis=None).splitlines()
+    assert 0 < len(lines) <= 10
+    assert not any("Générale" in line or "trouvée" in line for line in lines)
+    assert lines[-1].startswith("Ouverture · Dutch Defense (noirs) : 🎯 70,0 % [5 parties] · adv. 80,0 % · écart −10,0")
+    gaps = [float(line.split("écart ")[1].split(" ")[0].replace(",", ".").replace("−", "-")) for line in lines]
+    assert gaps == sorted(gaps, reverse=True)
+
+
+def test_worst_games_restricted_to_opening():
+    games = [{**_precision_game(accuracy=float(a)), "id": f"chess_game_{a}", "date": "2026.11.04"}
+             for a in (60, 90, 75)]
+    games += [{**_precision_game(group="Göring Gambit", color="white", accuracy=40.0), "date": "2026.11.04"}]
+    lines = meta_commands.worst_games_text(games, "dutch").splitlines()
+    assert lines[0] == "📉 3 parties les moins précises :"
+    assert all("Dutch Defense" in line for line in lines[1:])
+    assert lines[-1].startswith("60 % · Dutch Defense (noirs)")

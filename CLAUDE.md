@@ -143,6 +143,9 @@ secondes, les handlers passent par `asyncio.to_thread`.
   erreurs et coups de théorie par partie, note).
 - `/issue <adversaire> longue|rapide|blitz` : corrige la cadence de la dernière fiche (champ
   `cadence`, prioritaire sur `time_control`).
+- Mot `pire` (n'importe où) : `/ouvertures pire` (3 blocs de 5, ≥ 5 parties), `/precision pire`
+  (10 pires écarts vs adv. tous axes ; avec axe, tri par écart), `/parties pire [ouverture]`
+  (10 parties les moins précises, période « tout » par défaut) ; le pire toujours en bas.
 
 ## Style de code
 - Commentaires en français, professionnels et pédagogiques, code en anglais

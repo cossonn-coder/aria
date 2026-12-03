@@ -86,7 +86,7 @@ Aucune (lots 1 à 4 tranchés le 2026-12-03).
 | 02 | `/ouvertures` avec précision + cadence longue via `/issue` | `02_ouvertures_cadence.md` | ✅ |
 | 03 | Commande `/precision` + section `CLAUDE.md` | `03_precision.md` | ✅ |
 | 04 | Run live (Nico) | `04_run_live.txt` | ✅ 2026-12-03 |
-| 05 | Option « pire » (`/ouvertures`, `/parties`, `/precision`) | `05_pire.md` | ⏳ |
+| 05 | Option « pire » (`/ouvertures`, `/parties`, `/precision`) | `05_pire.md` | ✅ |
 | 06 | Run live « pire » (Nico) | `06_run_live.txt` | ⏳ |
 
 ## Dettes
@@ -140,5 +140,14 @@ Tronçon 03 fait : `/precision` (`parse_precision_args`, `precision_text` dans
 (table d'ouvertures chargée au premier appel), structure 4,3 s, finale 1,7 s, phase 1,3 s,
 tactique 0,4 s. L'axe ouverture compte aussi les fiches à issue inconnue (l'axe finale les ignore,
 comme `endgame_stats`). Section « Statistiques d'échecs » ajoutée à `CLAUDE.md`.
-Run live 04 ✅ (2026-12-03). Kickoff 05 « pire » figé : lancer `/sprint-auto sprint 74`
-(tronçon 05), puis run live 06 par Nico, puis clôture (sprints 73 et 74, accord de Nico).
+Run live 04 ✅ (2026-12-03).
+Tronçon 05 fait : `parse_period_args` rend un 5e élément `pire`, `parse_precision_args` un 6e
+(axe None = `/precision pire` sans axe). Nouveaux `worst_openings_text`, `worst_games_text`,
+`_worst_rows_text`, `_match_group` (correspondance d'ouverture partagée) dans
+`interfaces/meta_commands.py` ; `precision_text(..., worst=)` ; handlers `_cmd_parties`,
+`_cmd_ouvertures`, `_cmd_precision`. Mesure lecture seule [732 fiches, deux mesures] :
+`/precision pire` 13,1 s puis 11,3 s ; `/ouvertures pire` 4,9 s [une mesure] ; `/parties pire dutch`
+< 0,1 s. Choix non tranchés par le kickoff : ligne sans pairs (écart inconnu) placée en tête
+du tri par écart ; bloc « Écart vs adversaires » omis si aucune ouverture n'a de précision
+adverse ; en-tête « 📉 N parties les moins précises : » sur `/parties pire` ; `/help` inchangé.
+Suite : run live 06 par Nico, puis clôture (sprints 73 et 74, accord de Nico).

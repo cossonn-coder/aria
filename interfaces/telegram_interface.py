@@ -534,8 +534,13 @@ class TelegramInterface(BaseInterface):
     async def _cmd_parties(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         log.info("meta_command name=parties")
         games = await asyncio.to_thread(self.bridge.load_chess_games)
-        query, period, cadence, details = meta_commands.parse_period_args(context.args or [])
+        query, period, cadence, details, worst = meta_commands.parse_period_args(context.args or [])
         games = meta_commands.filter_cadence(games, cadence)
+        if worst:
+            # « pire » (sprint 74) : période par défaut « tout », non « jour ».
+            text = meta_commands.worst_games_text(games, query, period=period or "all", link=self._game_url)
+            await self._deliver_html(update.effective_chat.id, text)
+            return
         period = period or "day"
         if query:
             text = meta_commands.parties_opening_text(games, query, period=period, link=self._game_url)
@@ -547,10 +552,17 @@ class TelegramInterface(BaseInterface):
         log.info("meta_command name=ouvertures")
         games = await asyncio.to_thread(self.bridge.load_chess_games)
         # « details » ne concerne que /parties : ignoré ici.
-        query, period, cadence, _ = meta_commands.parse_period_args(context.args or [])
+        query, period, cadence, _, worst = meta_commands.parse_period_args(context.args or [])
         games = meta_commands.filter_cadence(games, cadence)
         period = period or "all"
-        if query:
+        if worst and query:
+            # /ouvertures pire <nom> = /parties pire <nom> (sprint 74).
+            text = meta_commands.worst_games_text(games, query, period=period, link=self._game_url)
+            await self._deliver_html(update.effective_chat.id, text)
+        elif worst:
+            text = await asyncio.to_thread(meta_commands.worst_openings_text, games, period=period)
+            await self._deliver(update.effective_chat.id, text)
+        elif query:
             text = meta_commands.parties_opening_text(games, query, period=period, link=self._game_url)
             await self._deliver_html(update.effective_chat.id, text)
         else:
@@ -561,10 +573,11 @@ class TelegramInterface(BaseInterface):
     async def _cmd_precision(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         log.info("meta_command name=precision")
         games = await asyncio.to_thread(self.bridge.load_chess_games)
-        axis, query, color, period, cadence = meta_commands.parse_precision_args(context.args or [])
+        axis, query, color, period, cadence, worst = meta_commands.parse_precision_args(context.args or [])
         games = meta_commands.filter_cadence(games, cadence)
         # Rejeu des parties (sprint 74) : quelques secondes, hors boucle Telegram.
-        text = await asyncio.to_thread(meta_commands.precision_text, games, axis, query, color, period)
+        text = await asyncio.to_thread(meta_commands.precision_text, games, axis, query, color, period,
+                                       worst=worst)
         await self._deliver(update.effective_chat.id, text)
 
     def _game_url(self, game: dict) -> str:

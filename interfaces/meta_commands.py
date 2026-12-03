@@ -165,17 +165,19 @@ LAST_GAMES = 10
 _CADENCE_WORDS = ("rapide", "blitz", "longue")
 
 
-def parse_period_args(args: list[str]) -> tuple[str, str | None, str | None, bool]:
+def parse_period_args(args: list[str]) -> tuple[str, str | None, str | None, bool, bool]:
     """Arguments de /parties et /ouvertures → (requête d'ouverture, période ou None,
-    cadence ou None, details). Les mots de cadence et « details » sont retirés à n'importe
-    quelle place ; puis le dernier mot restant est la période s'il en est une, le reste la requête."""
+    cadence ou None, details, pire). Les mots de cadence, « details » et « pire » (sprint 74)
+    sont retirés à n'importe quelle place ; puis le dernier mot restant est la période s'il en
+    est une, le reste la requête."""
     plain = [_plain(arg) for arg in args]
     cadence = next((word for word in plain if word in _CADENCE_WORDS), None)
     details = "details" in plain
-    words = [arg for arg, word in zip(args, plain) if word not in _CADENCE_WORDS and word != "details"]
+    worst = "pire" in plain
+    words = [arg for arg, word in zip(args, plain) if word not in _CADENCE_WORDS and word not in ("details", "pire")]
     period = _PERIOD_WORDS.get(_plain(words[-1])) if words else None
     words = words[:-1] if period else words
-    return " ".join(words), period, cadence, details
+    return " ".join(words), period, cadence, details, worst
 
 
 def game_cadence(time_control: str | None) -> str | None:
@@ -331,13 +333,16 @@ def _sorted_openings(games: list[dict]) -> list:
     return sorted(opening_stats(games).items(), key=lambda item: (-item[1].games, -item[1].win_rate, -item[1].draws))
 
 
+def _opening_stat_line(key: tuple, s) -> str:
+    """« Dutch Defense (noirs) : 33 V, 2 N, 42 D — 43 % [77 parties] »."""
+    group, color = key
+    return (f"{group} ({_COLOR_FR[color]}) : {s.wins} V, {s.draws} N, {s.losses} D — "
+            f"{s.win_rate * 100:.0f} % [{s.games} partie{'s' if s.games > 1 else ''}]")
+
+
 def _opening_stat_lines(games: list[dict]) -> list[str]:
     """Une ligne par (groupe, couleur), dans l'ordre de _sorted_openings."""
-    return [
-        f"{group} ({_COLOR_FR[color]}) : {s.wins} V, {s.draws} N, {s.losses} D — "
-        f"{s.win_rate * 100:.0f} % [{s.games} partie{'s' if s.games > 1 else ''}]"
-        for (group, color), s in _sorted_openings(games)
-    ]
+    return [_opening_stat_line(key, s) for key, s in _sorted_openings(games)]
 
 
 # Icône de la note de précision (catégorie de coup, comme chess_router._COUNT_LINES, sprint 73).
@@ -390,6 +395,69 @@ def openings_text(games: list[dict], period: str = "all", today: str | None = No
     lines.append(f"Issue inconnue, non comptée : {unknown} fiche(s)")
     lines += _performance_line(games)
     return "\n".join(lines)
+
+
+# ── « pire » : /ouvertures pire, /parties pire (sprint 74) ───────────────────
+
+# Lignes par bloc de /ouvertures pire et parties de /parties pire (Nico, lot 5).
+WORST_OPENINGS = 5
+WORST_GAMES = 10
+
+
+def _parties(n: int) -> str:
+    return f"[{n} partie{'s' if n > 1 else ''}]"
+
+
+def worst_openings_text(games: list[dict], period: str = "all", today: str | None = None) -> str:
+    """/ouvertures pire : trois blocs (% de victoires, précision vs ta moyenne, écart vs adv.)
+    des WORST_OPENINGS pires ouvertures d'au moins PRECISION_MIN_N parties à issue connue,
+    la pire en bas de chaque bloc. Précision sur les fiches à issue connue, comme openings_text."""
+    games = _in_period(games, period, today)
+    if not games:
+        return NO_OPENINGS if period == "all" else _no_games_text(period)
+    openings = [(key, s) for key, s in _sorted_openings(games) if s.games >= PRECISION_MIN_N]
+    if not openings:
+        return f"Aucune ouverture d'au moins {PRECISION_MIN_N} parties."
+    known = [g for g in games if g.get("outcome") in ("win", "draw", "loss")]
+    precision = player_stats.opening_stats(known)
+    overall = precision["overall"].value
+
+    def block(title: str, rows: list) -> list[str]:
+        """rows = (clé de tri, ligne) ; tri décroissant, les WORST_OPENINGS dernières gardées."""
+        rows = sorted(rows, key=lambda r: -r[0])[-WORST_OPENINGS:]
+        return [title] + [line for _, line in rows]
+
+    wins = [(s.win_rate, _opening_stat_line(key, s)) for key, s in openings]
+    vs_mean, vs_peers = [], []
+    for (group, color), s in openings:
+        stats = precision["openings"][(group, color)]
+        you, peers = stats["accuracy"].value, stats["accuracy_opponent"].value
+        label = f"{group} ({_COLOR_FR[color]}) : 🎯 {_decimal(you)} %"
+        vs_mean.append((you - overall, f"{label} ({_signed(you - overall)} vs ta moyenne) {_parties(s.games)}"))
+        if peers is not None:
+            vs_peers.append((you - peers, f"{label} · adv. {_decimal(peers)} % · écart {_signed(you - peers)} "
+                                          f"{_parties(s.games)}"))
+    lines = block("📉 % de victoires :", wins) + [""] + block("📉 Précision vs ta moyenne :", vs_mean)
+    if vs_peers:
+        lines += [""] + block("📉 Écart vs adversaires :", vs_peers)
+    return "\n".join(lines)
+
+
+def worst_games_text(games: list[dict], query: str = "", period: str = "all", today: str | None = None,
+                     link=None) -> str:
+    """/parties pire [ouverture] (et /ouvertures pire <nom>) : les WORST_GAMES parties les moins
+    précises de la période, restreintes au groupe désigné, la pire en bas ; fiches sans
+    précision ignorées. link (fiche → URL) : sortie HTML, chaque ligne en lien."""
+    games = _in_period(games, period, today)
+    if games and query:
+        group, error = _match_group(games, query)
+        if error:
+            return _esc(error, link)
+        games = [g for g in games if g.get("opening") and game_opening_group(g) == group]
+    ranked = sorted((g for g in games if g.get("accuracy")), key=lambda g: -g["accuracy"])[-WORST_GAMES:]
+    if not ranked:
+        return _no_games_text(period)
+    return "\n".join([f"📉 {len(ranked)} parties les moins précises :"] + [_ranking_line(g, link) for g in ranked])
 
 
 # ── /ouvertures <nom> ────────────────────────────────────────────────────────
@@ -681,17 +749,20 @@ _THEME_LABELS = {"queen": "Dame", "rook_pawn": "Tour et pion", "king_pawn": "Roi
                  "other": "Autres", "all": "Générale"}
 
 
-def parse_precision_args(args: list[str]) -> tuple[str, str, str | None, str, str | None]:
-    """Arguments de /precision → (axe, requête d'ouverture, couleur ou None, période, cadence).
-    Axe = premier mot s'il en est un (défaut « ouverture ») ; couleur retirée à n'importe quelle
-    place ; période et cadence lues par parse_period_args (période par défaut « all »)."""
-    axis = "ouverture"
+def parse_precision_args(args: list[str]) -> tuple[str | None, str, str | None, str, str | None, bool]:
+    """Arguments de /precision → (axe, requête d'ouverture, couleur ou None, période, cadence, pire).
+    Axe = premier mot s'il en est un (« pire » d'abord retiré), défaut « ouverture », ou None avec
+    « pire » (classement tous axes, sprint 74) ; couleur retirée à n'importe quelle place ;
+    période, cadence et pire lus par parse_period_args (période par défaut « all »)."""
+    worst = any(_plain(a) == "pire" for a in args)
+    args = [a for a in args if _plain(a) != "pire"]
+    axis = None if worst else "ouverture"
     if args and _plain(args[0]) in PRECISION_AXES:
         axis, args = _plain(args[0]), args[1:]
     color = next((_COLOR_WORDS[_plain(a)] for a in args if _plain(a) in _COLOR_WORDS), None)
     args = [a for a in args if _plain(a) not in _COLOR_WORDS]
-    query, period, cadence, _ = parse_period_args(args)
-    return axis, query, color, period or "all", cadence
+    query, period, cadence, _, _ = parse_period_args(args)
+    return axis, query, color, period or "all", cadence, worst
 
 
 def _count(n: int, unit: str) -> str:
@@ -738,45 +809,109 @@ def _tactic_lines(themes: list) -> list[str]:
     return lines + _masked_line(masked)
 
 
-def precision_text(games: list[dict], axis: str = "ouverture", query: str = "", color: str | None = None,
-                   period: str = "all", today: str | None = None) -> str:
-    """Texte de /precision : fiches filtrées par période, couleur et ouverture, puis l'axe demandé."""
+def _match_group(games: list[dict], query: str) -> tuple[str | None, str | None]:
+    """Groupe d'ouverture désigné par la requête → (groupe, None), ou (None, message d'erreur) :
+    égalité sans accents ni casse, sinon sous-chaîne (partagé par /precision et « pire »)."""
+    groups = {game_opening_group(g) for g in games if g.get("opening")}
+    wanted = _plain(query)
+    matches = [g for g in groups if _plain(g) == wanted] or [g for g in groups if wanted in _plain(g)]
+    if not matches:
+        return None, f"Aucune ouverture ne correspond à « {query} ». Liste : /ouvertures"
+    if len(matches) > 1:
+        return None, f"Plusieurs ouvertures correspondent : {', '.join(sorted(matches))}."
+    return matches[0], None
+
+
+def _gap_key(row) -> float:
+    """Clé de tri « pire en bas » (sprint 74) : écart vous − adv. décroissant ; ligne sans écart
+    calculable (pas de pairs, ou vide donc masquée) en tête."""
+    _, you, peers = row
+    if you.value is None or peers is None or peers.value is None:
+        return float("-inf")
+    return -(you.value - peers.value)
+
+
+def _opening_rows(games: list[dict]) -> list:
+    openings = player_stats.opening_stats(games)["openings"]
+    return [(f"{group} ({_COLOR_FR[side]})", s["accuracy"], s["accuracy_opponent"])
+            for (group, side), s in openings.items()]
+
+
+def _phase_rows(games: list[dict]) -> list:
+    stats = player_stats.phase_stats(games)
+    return [(label, stats[k]["you"], stats[k]["peers"]) for k, label in _PHASE_LABELS.items()]
+
+
+def _structure_rows(games: list[dict]) -> list:
+    stats = player_stats.structure_stats(games)
+    return [(label, stats[k]["you"], stats[k]["peers"]) for k, label in _STRUCTURE_LABELS.items()]
+
+
+# Nombre de lignes de /precision pire sans axe (Nico, lot 5).
+WORST_ROWS = 10
+
+
+def _worst_rows_text(games: list[dict]) -> str:
+    """/precision pire sans axe : les WORST_ROWS lignes à l'écart vous − adv. le plus négatif,
+    toutes sources (ouvertures, phases, structures, thèmes de finale sauf « Générale »),
+    lignes sous le seuil ou sans pairs écartées ; le pire en bas."""
+    themes = player_stats.endgame_stats(games)["themes"]
+    sources = [
+        ("Ouverture", "partie", _opening_rows(games)),
+        ("Phase", "coup", _phase_rows(games)),
+        ("Structure", "coup", _structure_rows(games)),
+        ("Finale", "coup", [(label, themes[k]["you"], themes[k]["peers"])
+                            for k, label in _THEME_LABELS.items() if k != "all"]),
+    ]
+    rows = [(f"{axis} · {label}", you, peers, unit) for axis, unit, rows in sources
+            for label, you, peers in rows
+            if you.n >= PRECISION_MIN_N and peers is not None and peers.value is not None]
+    worst = sorted(rows, key=lambda r: r[1].value - r[2].value)[:WORST_ROWS][::-1]
+    return "\n".join(_you_peers_line(label, you, peers, unit) for label, you, peers, unit in worst) or (
+        NO_PRECISION_GAMES)
+
+
+def precision_text(games: list[dict], axis: str | None = "ouverture", query: str = "", color: str | None = None,
+                   period: str = "all", today: str | None = None, worst: bool = False) -> str:
+    """Texte de /precision : fiches filtrées par période, couleur et ouverture, puis l'axe demandé.
+    worst (« pire », sprint 74) : lignes triées par écart vous − adv., le pire en bas ; sans axe
+    (axis None), classement tous axes confondus (_worst_rows_text)."""
     games = _in_period(games, period, today)
     if color:
         games = [g for g in games if g.get("nico_color") == color]
     if query:
-        groups = {game_opening_group(g) for g in games if g.get("opening")}
-        wanted = _plain(query)
-        matches = [g for g in groups if _plain(g) == wanted] or [g for g in groups if wanted in _plain(g)]
-        if not matches:
-            return f"Aucune ouverture ne correspond à « {query} ». Liste : /ouvertures"
-        if len(matches) > 1:
-            return f"Plusieurs ouvertures correspondent : {', '.join(sorted(matches))}."
-        games = [g for g in games if g.get("opening") and game_opening_group(g) == matches[0]]
+        group, error = _match_group(games, query)
+        if error:
+            return error
+        games = [g for g in games if g.get("opening") and game_opening_group(g) == group]
     if not games:
         return NO_PRECISION_GAMES
+    if axis is None:
+        return _worst_rows_text(games)
+
+    def ordered(rows: list) -> list:
+        return sorted(rows, key=_gap_key) if worst else rows
 
     if axis == "ouverture":
-        openings = player_stats.opening_stats(games)["openings"]
-        rows = [(f"{group} ({_COLOR_FR[side]})", s["accuracy"], s["accuracy_opponent"])
-                for (group, side), s in openings.items()]
+        rows = _opening_rows(games)
         # Plus précise en haut, plus faible en bas ; effectif = parties (n de la moyenne de Nico).
         rows.sort(key=lambda r: -r[1].value)
-        return "\n".join(_rows_text(rows, "partie")) or NO_PRECISION_GAMES
+        return "\n".join(_rows_text(ordered(rows), "partie")) or NO_PRECISION_GAMES
     if axis == "phase":
-        stats = player_stats.phase_stats(games)
-        rows = [(label, stats[k]["you"], stats[k]["peers"]) for k, label in _PHASE_LABELS.items()]
-        return "\n".join(_rows_text(rows, "coup")) or NO_PRECISION_GAMES
+        return "\n".join(_rows_text(ordered(_phase_rows(games)), "coup")) or NO_PRECISION_GAMES
     if axis == "structure":
-        stats = player_stats.structure_stats(games)
-        rows = [(label, stats[k]["you"], stats[k]["peers"]) for k, label in _STRUCTURE_LABELS.items()]
-        return "\n".join(_rows_text(rows, "coup")) or NO_PRECISION_GAMES
+        return "\n".join(_rows_text(ordered(_structure_rows(games)), "coup")) or NO_PRECISION_GAMES
     if axis == "tactique":
-        return "\n".join(_tactic_lines(player_stats.tactic_stats(games)))
+        themes = player_stats.tactic_stats(games)
+        if worst:
+            # Thèmes suivis triés par % trouvée (pire en bas), « non suivi » ensuite dans leur ordre.
+            tracked = sorted((t for t in themes if t["tracked"]), key=lambda t: -(t["found"].value or 0))
+            themes = tracked + [t for t in themes if not t["tracked"]]
+        return "\n".join(_tactic_lines(themes))
     stats = player_stats.endgame_stats(games)
     wins = [(label, stats["situations"][k]["you"], stats["situations"][k]["peers"])
             for k, label in _SITUATION_LABELS.items()]
     themes = [(label, stats["themes"][k]["you"], stats["themes"][k]["peers"]) for k, label in _THEME_LABELS.items()]
-    lines = ["Victoire en finale :"] + _rows_text(wins, "partie", precision=False)
-    lines += ["", "Précision en finale :"] + _rows_text(themes, "coup")
+    lines = ["Victoire en finale :"] + _rows_text(ordered(wins), "partie", precision=False)
+    lines += ["", "Précision en finale :"] + _rows_text(ordered(themes), "coup")
     return "\n".join(lines)
