@@ -1,6 +1,6 @@
 # Sprint 74 — état du sprint
 
-**Phase** : conception figée le 2026-12-03 (OK de Nico), prête pour `/sprint-auto sprint 74`. Ouvert le 2026-12-03 par `/conception refonte des
+**Phase** : **clos** le 2026-12-03 (runs live 04 et 06 validés par Nico, tag `sprint-74`). Ouvert le 2026-12-03 par `/conception refonte des
 statistiques joueur`.
 **Sujet** : statistiques joueur par ouverture × phase × situation/thème de finale, comparées
 aux pairs ; nouvelle commande `/precision` ; refonte de `/ouvertures`.
@@ -87,7 +87,7 @@ Aucune (lots 1 à 4 tranchés le 2026-12-03).
 | 03 | Commande `/precision` + section `CLAUDE.md` | `03_precision.md` | ✅ |
 | 04 | Run live (Nico) | `04_run_live.txt` | ✅ 2026-12-03 |
 | 05 | Option « pire » (`/ouvertures`, `/parties`, `/precision`) | `05_pire.md` | ✅ |
-| 06 | Run live « pire » (Nico) | `06_run_live.txt` | ⏳ |
+| 06 | Run live « pire » (Nico) | `06_run_live.txt` | ✅ 2026-12-03 |
 
 ## Dettes
 
@@ -151,3 +151,7 @@ Tronçon 05 fait : `parse_period_args` rend un 5e élément `pire`, `parse_preci
 du tri par écart ; bloc « Écart vs adversaires » omis si aucune ouverture n'a de précision
 adverse ; en-tête « 📉 N parties les moins précises : » sur `/parties pire` ; `/help` inchangé.
 Suite : run live 06 par Nico, puis clôture (sprints 73 et 74, accord de Nico).
+
+Clôture (2026-12-03) : run live 06 ✅ (6 commandes conformes, aucune Traceback). Sprint 73 fermé
+dans le même merge (sa légende validée sur la partie Fortgamer7 du 2026-12-03). Suite :
+`docs/sprint75/00_etat.md`.

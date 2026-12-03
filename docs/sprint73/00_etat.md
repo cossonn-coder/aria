@@ -1,6 +1,6 @@
 # Sprint 73 — état du sprint
 
-**Phase** : en cours (demande de Nico, 2026-12-03). Petit sprint sans kickoff séparé.
+**Phase** : **clos** le 2026-12-03 (run live validé, tag `sprint-73` sur `d020a5c`, fusionné dans `main` avec le sprint 74). Petit sprint sans kickoff séparé.
 **Sujet** : la précision de Nico et de l'adversaire toujours visible sur Telegram. Depuis le sprint 71,
 la ligne « 🎯 Précision » n'apparaît plus que dans l'échiquier.
 **Branche** : `feat/sprint73-precision-telegram` (depuis `main`, tag `sprint-72`).
@@ -41,7 +41,7 @@ la ligne « 🎯 Précision » n'apparaît plus que dans l'échiquier.
 |---|---|---|
 | 01 | Précision dans la légende de la courbe (`chess_router.py`) | ✅ |
 | 02 | Légende chiffrée sans Bilan (`summary.py`, `chess_router.py`) | ✅ |
-| 03 | Run live (Nico, prochaine vraie partie) | ⏳ |
+| 03 | Run live (Nico, prochaine vraie partie) | ✅ partie Fortgamer7, 2026-12-03 |
 
 ## §REPRISE
 
@@ -50,3 +50,6 @@ Tronçon 02 fait (677 tests verts) : `move_counts` / `axis_stars` (`chess_coach/
 `_curve_caption` sans Bilan. Vérif VM sur serg1234565 : 18 coups, toi 13 meilleurs · 3 excellents
 · 1 bon · 1 imprécision ; adversaire 9 · 2 · 4 · 2 ; notes : Ouverture ✳️ · Tactique 🔵 · Stratégie 🔵 · Milieu 🔵 · Finale —. Reste le run live
 (tronçon 03), puis `/conception` refonte des statistiques de joueur.
+
+Clôture (2026-12-03) : légende de la partie contre Fortgamer7 conforme — 52 coups, précision des
+deux camps (70 % · 59 %), 8 catégories « toi · adversaire », notes des 5 axes en icônes de coup.
