@@ -1,0 +1,26 @@
+Sprint 74 — run live (Nico)
+
+Avant : sudo systemctl restart aria.service
+Pendant : sudo journalctl -u aria -f -o cat
+
+Messages à envoyer, un par un, dans Telegram :
+
+/issue Jonathan longue
+/ouvertures
+/ouvertures longue
+/precision
+/precision phase
+/precision structure noirs
+/precision tactique
+/precision finale
+/precision finale dutch
+
+Critères de succès :
+1. /issue Jonathan longue → « ✅ Cadence corrigée : contre Jonathan (2026-12-02) → longue. »
+2. /ouvertures → chaque ouverture a sa ligne 🎯 (précision, écart à ta moyenne, adv., phases,
+   erreurs, théorie, icône) ; la plus jouée en bas.
+3. /ouvertures longue → seulement la partie contre Jonathan.
+4. /precision ... → chaque pourcentage a son effectif entre crochets ; lignes < 5 masquées et
+   comptées ; tactique liste aussi les thèmes « non suivi » ; finale ≈ démonstration du
+   2026-12-03 (générale ≈ 90 % [~5 000 coups]).
+5. journalctl : « meta_command name=precision » à chaque appel, aucune Traceback.

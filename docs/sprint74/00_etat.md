@@ -1,0 +1,101 @@
+# Sprint 74 — état du sprint
+
+**Phase** : conception figée le 2026-12-03 (OK de Nico), prête pour `/sprint-auto sprint 74`. Ouvert le 2026-12-03 par `/conception refonte des
+statistiques joueur`.
+**Sujet** : statistiques joueur par ouverture × phase × situation/thème de finale, comparées
+aux pairs ; nouvelle commande `/precision` ; refonte de `/ouvertures`.
+**Branche** : `feat/sprint74-stats-joueur`, créée depuis `feat/sprint73-precision-telegram` (`d020a5c`) :
+le sprint 73 n'est pas clos (run live ⏳), son merge dans `main` précède ou accompagne celui du 74.
+
+## Audit
+
+`docs/sprint74/audit_stats_joueur.md`. Constats clés :
+- tout est déjà dans les fiches `chess_game` (725) : calcul à la lecture, aucun stockage ;
+- aucune donnée « Pairs » dans ARIA ; le gabarit vient probablement de chess.com Insights
+  (méthode de précision différente) ;
+- `/précision` impossible dans Telegram → `/precision` ;
+- `/ouvertures` affiche la plus jouée en bas (choix sprint 64), le brief demande l'inverse.
+
+## Décisions arrêtées
+
+- 2026-12-03 (Nico) : périmètre du sprint 74 = finales, ouvertures, tactiques trouvées, structure
+  ouvert / semi-ouvert / fermé, `/precision`. Tactiques autorisées et sous-catégories de stratégie
+  → sprint 75 ; la liste des reports n'est pas exhaustive.
+- ~~Filtre répertoire~~ annulé le même jour par Nico : **toutes les ouvertures restent listées**
+  (voir ce qu'il connaît bien et ce qui demande du travail). Regroupement d'ouvertures voisines
+  souhaité (Portsmouth + Delayed Wing = gambit de l'aile sur Sicilienne ; Philidor → souvent
+  Bird gambit ou ligne de la partie de l'Opéra après Bg4) : calendrier à trancher (lot 3).
+- 2026-12-03 (Nico, « je te fais confiance ») : calcul à la lecture depuis les fiches, aucune
+  écriture palace ; clé = groupe d'ouverture ; phases actuelles (`analysis._phase`).
+- Pairs : Nico entend « adversaires du même Elo » et cite Maia. Mesure palace : écart d'Elo
+  Nico − adversaire médian 35, 90e centile 111 [n=721 parties]. **Pairs = adversaires de Nico**
+  (Nico, lot 2 : « plus simple, stats utilisables »). Maia écarté pour ce sprint.
+- 2026-12-03 (Nico, lot 2) : situation de finale meilleure ≥ 65 % de gain, moins bonne ≤ 35 % ;
+  seuil d'effectif 5 parties (masquage dans `/precision` avec compteur) ; `/ouvertures` garde la
+  plus jouée en bas ; Note = icône de coup du sprint 73 (🔵 → ⚫) sur la précision.
+- 2026-12-03 (Nico) : `/ouvertures` affiche pour chaque ouverture sa précision moyenne, comparée
+  à la précision moyenne de Nico toutes ouvertures confondues (savoir ce qu'il connaît bien).
+- 2026-12-03 (Nico, lot 3) : format `/ouvertures` (2 lignes par ouverture) et syntaxe `/precision`
+  validés. Ajouter la cadence **longue** aux filtres (en plus de rapide, blitz).
+- 2026-12-03 (Nico) : définitions de structure (point de vue du camp qui joue) — ouverte : au
+  moins un échange de pions et des colonnes / diagonales sans pion ; semi-ouverte : colonne où mon
+  pion a disparu mais où le pion adverse est encore là (tension, poussées possibles) ; fermée :
+  aucune colonne ouverte, pions difficiles à avancer. Traduction calculable : lot 4.
+- 2026-12-03 (Nico) : axe tactique = **liste exhaustive des thèmes tactiques Lichess** comme
+  référence. Le tagueur (`motifs.py`, portage de lichess-puzzler `cook.py`) en produit 20 + mats ;
+  absents : promotion, sous-promotion, prise en passant, roque, coup tranquille, coup défensif,
+  attaque à l'aile roi / dame, zugzwang (demande un moteur).
+- 2026-12-03 (Nico, lot 4.1) : la cadence d'une partie se corrige par `/issue <adversaire> longue`
+  (comme l'issue, sprint 56). Proposition Claude : mots rapide / blitz / longue acceptés, champ
+  `cadence` posé sur la fiche la plus récente contre l'adversaire par une nouvelle fonction de
+  `memory/writer.py` (fusion de métadonnées, comme `update_chess_game_result`) ; le filtre de
+  cadence lit `cadence` avant `time_control`. Longue = base + 40 × incrément ≥ 1500 s.
+- 2026-12-03 (Nico, « ok » au lot 4) : structure = variante B (ouverte : échange de pions + une
+  colonne sans pion ; semi-ouverte : colonne sans mon pion mais avec un pion adverse ; fermée : le
+  reste, « non classée » fusionnée) ; diagonales écartées (classent ~94 % des coups en ouverte).
+  Tactique : liste Lichess exhaustive, thèmes non détectés affichés « non suivi ».
+  Sprint 75 : extension du tagueur, motifs adverses, regroupement d'ouvertures.
+
+## Questions ouvertes
+
+Aucune (lots 1 à 4 tranchés le 2026-12-03).
+
+## Tronçons
+
+| # | Tronçon | Kickoff | État |
+|---|---|---|---|
+| 01 | Module de calcul `chess_coach/player_stats.py` | `01_calculs.md` | ⏳ |
+| 02 | `/ouvertures` avec précision + cadence longue via `/issue` | `02_ouvertures_cadence.md` | ⏳ |
+| 03 | Commande `/precision` + section `CLAUDE.md` | `03_precision.md` | ⏳ |
+| 04 | Run live (Nico) | `04_run_live.txt` | ⏳ |
+
+## Dettes
+
+Ouvertes par le sprint (sprint 75, liste non exhaustive selon Nico) :
+- 74-1 Tactiques autorisées : motifs sur les coups adverses (PV longue non stockée) ; pairs des
+  tactiques trouvées.
+- 74-2 Thèmes Lichess non détectés par le tagueur (promotion, sous-promotion, prise en passant,
+  roque, coup tranquille, coup défensif, attaque côté roi / dame, zugzwang) ; anciennes fiches
+  seulement par réanalyse.
+- 74-3 Regroupement d'ouvertures voisines (Portsmouth + Delayed Wing = gambit de l'aile ;
+  Philidor découpée selon la ligne de Nico : Bird gambit / partie de l'Opéra) — reprend 61-9.
+- 74-4 Sous-catégories de stratégie (espace, structure de pions, pièces actives, attaque, défense) :
+  aucune définition dans ARIA.
+- 74-5 Pair simulé par Maia (précision attendue à l'Elo de Nico) : écarté pour ce sprint.
+- 74-6 `level._cadence` (rang de précision du coach) garde ses propres seuils, sans « longue ».
+
+## Démonstration (2026-12-03, Nico demande si les parties d'ARIA suffisent)
+
+Onglet finales recalculé en lecture seule depuis le palace (script jetable, pairs = adversaires,
+seuils de situation 65/35, thème = matériel avant chaque coup de finale) :
+- A. victoire par situation : meilleure vous 68,1 % [n=116] · pairs 84,8 % [n=79] ; moins bonne
+  11,4 % [n=79] · 26,7 % [n=116] ; égale 39,1 % [n=87] · 54,0 % [n=87].
+- B. précision par thème [moyenne par coup] : dame 96,7 % [175 coups] · 97,4 % ; tour et pion
+  87,7 % [515] · 90,0 % ; roi et pion 92,9 % [238] · 95,1 % ; autres 90,0 % [4 114] · 90,1 % ;
+  générale 90,1 % [5 042] · 90,6 %.
+- Limite : avec pairs = adversaires, le bloc A des pairs est le miroir des parties de Nico.
+
+## §REPRISE
+
+Lire `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳. Conception figée : lancer
+`/sprint-auto sprint 74`. Le run live (04) est joué par Nico.
