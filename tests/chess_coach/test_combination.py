@@ -73,3 +73,44 @@ def test_king_hunt_of_reference_case():
 
 def test_king_hunt_of_quiet_line_none():
     assert king_hunt_of(chess.STARTING_FEN, ["e4", "e5", "Nf3", "Nc6"], "white") is None
+
+
+# Sprint 72 : suite explosive prolongée, position synthétique sur le modèle de putrapansi
+# (audit §2.1) : 12.Bb5+ axb5 13.Qxa8 Qxa8 14.Nxc7+ Kd8 15.Nxa8 gagne la dame.
+EXPLOSIVE_FEN = "r2qk2r/2p2ppp/p7/3N4/Q7/3B4/5PPP/6K1 w kq - 0 12"
+
+
+def _explosive_fiche(logical_pv_uci: list, trap_line_san: list) -> CriticalPosition:
+    from chess_coach.explosive import ExplosiveMove
+    explosive = ExplosiveMove(san="Bb5+", uci="d3b5", loss=5.0, win_after=60.0, pv_san=["Bb5+"],
+                              sacrifice=3, forcing=["check"], trap_reply_san="axb5", score=10.0,
+                              trap_line_san=trap_line_san, evidence="material",
+                              logical_pv_uci=logical_pv_uci)
+    ply = SimpleNamespace(fen_before=EXPLOSIVE_FEN, color="white", ply=22)
+    return CriticalPosition(kind="d", ply=ply, score=10.0, explosive=explosive)
+
+
+def test_explosive_line_extended_to_point(monkeypatch):
+    # PV complète : forcing_line n'interroge jamais le moteur (None).
+    monkeypatch.setattr(analysis, "run_on_engines",
+                        lambda path, work, items: [work(None, item) for item in items])
+    fiche = _explosive_fiche(["a6b5", "a4a8", "d8a8", "d5c7", "e8d8", "c7a8", "h7h6", "h2h3"],
+                             ["axb5", "Qxa8"])
+
+    analysis.assign_forcing_lines([fiche], [], "unused")
+    analysis.assign_defenses([fiche], "unused", 1500, None)
+
+    assert fiche.explosive_line_san == ["Bb5+", "axb5", "Qxa8", "Qxa8", "Nxc7+", "Kd8", "Nxa8", "h6"]
+    assert (fiche.explosive_point["gain"], fiche.explosive_point["prep"], fiche.explosive_point["won"]) == (6, 4, "Qa8")
+    assert fiche.explosive_defenses == [] and fiche.best_line_san == []
+
+
+def test_explosive_line_never_shortened(monkeypatch):
+    monkeypatch.setattr(analysis, "run_on_engines",
+                        lambda path, work, items: [work(None, item) for item in items])
+    current = ["axb5", "Qxa8", "Qxa8", "h3"]
+    fiche = _explosive_fiche(["a6b5", "h2h3", "h7h6"], current)
+
+    analysis.assign_forcing_lines([fiche], [], "unused")
+
+    assert fiche.explosive_line_san == ["Bb5+", *current]

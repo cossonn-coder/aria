@@ -1304,3 +1304,34 @@ def test_variant_line_exit_explosive_with_king_hunt():
 def test_caption_repertoire_exit():
     caption = _caption(1, CriticalPosition(kind="r", ply=_exit_ply(), score=8.0), [])
     assert caption.startswith("Position 1 — coup 6 (blancs) : sortie du répertoire, joué")
+
+
+def test_explosive_variant_prolonged_with_point():
+    """Sprint 72 : sorte d, suite explosive prolongée jusqu'à la pointe, défense réfutée."""
+    from chess_coach.combination import point_of
+    ply = _ply(0, 12, "Bd2", "Bd2", "c1d2")
+    ply.color, ply.fen_before, ply.pv_san = "white", _POINT_FEN, ["Bd2"]
+    explosive = ExplosiveMove(
+        san="Qxe7+", uci="e2e7", loss=2.0, win_after=60.0, pv_san=["Qxe7+"], sacrifice=0, forcing=[],
+        trap_reply_san="Qxe7", score=5.0, trap_line_san=["Qxe7"],
+        replies=[{"san": "Qxe7", "p": 0.9, "line_san": ["Qxe7"], "win": 60.0}],
+        evidence="material", trap_end_fen=_POINT_FEN, trap_end_win=60.0, expected=60.0, best_expected=58.0,
+    )
+    critical = CriticalPosition(kind="d", ply=ply, score=5.0, explosive=explosive,
+                                explosive_line_san=list(_POINT_LINE))
+    critical.explosive_point = point_of(_POINT_FEN, _POINT_LINE, "white")
+    defense = {"san": "a5", "p": 0.93, "line_san": ["a5", "Bxb4+", "Kd7"], "recapture": None}
+    critical.explosive_defenses = [defense]
+
+    line = _variant_line(critical)
+    assert line.startswith("Variante : 12.Qxe7+")
+    assert "15.Bxb4+" in line.split("\n")[0]
+    assert line.split("\n")[1].startswith("Pointe : 14.Ba3 cloue Nb4 sur Ke7")
+    assert "Si 14...a5 (93 %)" in line
+    mini = chess_router_mod._critical_mini(critical)
+    assert mini["lines"][0] == {"label": "Coup explosif", "sans": list(_POINT_LINE)}
+    assert mini["lines"][1] == {"label": "Si a5", "sans": _POINT_LINE[:5] + ["a5", "Bxb4+", "Kd7"]}
+    facts = "\n".join(chess_router_mod._explosive_lines(critical, "white"))
+    assert "15.Bxb4+ (suite forcée)" in facts
+    assert "% de gain Nico" not in facts
+    assert "  pointe (données) : 14.Ba3 cloue Nb4 sur Ke7" in facts

@@ -154,12 +154,13 @@ techniques se lisent via `git log <tag>~..<tag>` ou `git log
 <tag_précédent>..<tag>`.
 
 ## Backlog en cours
-Sprint 71 clos (tag `sprint-71`) : réponse Telegram concise (courbe + Bilan + lien), analyse
-complète et 👍/👎 par fiche dans l'échiquier. Sprint 70 : sortie ratée non vue en live, dette 70-1
-(comme 69-1, ligne ❗). Sprint 63 : live `docs/sprint63/02_run_live.txt` à jouer à la prochaine
-partie neuve. Sprint 60 (lecture d'échiquier en image) suspendu : dettes dans `docs/sprint60/00_etat.md`.
-En cours : **sprint 72**, variante explosive jusqu'à la pointe, dans `docs/sprint72/00_etat.md`.
-Ensuite étape 9 (texte du coach).
+Sprint 72 clos (tag `sprint-72`) : variante explosive prolongée jusqu'à la pointe (dette 67-2
+fermée). Sprint 71 : réponse Telegram concise (courbe + Bilan + lien), analyse complète et 👍/👎 par
+fiche dans l'échiquier. Sprint 70 : sortie ratée non vue en live, dette 70-1 (comme 69-1, ligne ❗).
+Sprint 63 : live `docs/sprint63/02_run_live.txt` à jouer à la prochaine partie neuve. Sprint 60
+(lecture d'échiquier en image) suspendu : dettes dans `docs/sprint60/00_etat.md`.
+En cours : **sprint 73**, précision des deux camps dans la légende Telegram, dans
+`docs/sprint73/00_etat.md`. Ensuite étape 9 (texte du coach).
 État vivant du sprint : `docs/sprintN/00_etat.md` (dès qu'il existe),
 sinon le dernier kickoff. Tableau des dettes : dernier kickoff en date.
 

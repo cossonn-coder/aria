@@ -1,0 +1,24 @@
+Sprint 72 — run live : variante explosive jusqu'à la pointe (Nico)
+
+Prérequis : branche feat/sprint72-pointe-explosive (contient le sprint 71), puis :
+sudo systemctl restart aria.service
+
+Logs dans un autre terminal :
+sudo journalctl -u aria -f -o cat
+
+À faire : envoyer ta prochaine vraie partie (PGN chess.com), comme d'habitude.
+Le run live du sprint 71 peut se faire sur la même partie.
+
+À observer (dans l'échiquier, bouton « ♟ Voir l'analyse ») : sur une carte « coup explosif » :
+1. « Variante : » va plus loin que la coupure habituelle quand la suite reste forcée
+   (échecs, prises, menaces) ;
+2. une ligne « Pointe : » quand la suite gagne du matériel ou chasse le roi, avec les « Si … »
+   des défenses réfutées ; aucune ligne « Pointe : » sinon ;
+3. la suite « Coup explosif » se rejoue en entier sur l'échiquier.
+
+journalctl : chess_router OK ... ; aucune trace « ERROR » ou « Traceback ».
+
+Si ta partie n'a aucune fiche explosive : rien à voir, le cas de référence reste la vérif VM
+(docs/sprint72/verif_vm_putrapansi.txt) ; on retentera à la partie suivante.
+
+Signaler : capture de la carte explosive, ou ce qui manque.

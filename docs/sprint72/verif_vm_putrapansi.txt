@@ -1,0 +1,113 @@
+Sprint 72, tronçon 02 : vérification VM sur la partie BaguetteCopter – putrapansi (2026-11-25)
+Fiche chess_game_6023dc723255ce10, past_games = autres fiches, palace en lecture seule
+(MempalaceBridge.load_chess_games ; PGN reconstruit depuis plies_json + Elo/couleur de la fiche ;
+aucun appel à ChessRouter.execute, aucune écriture).
+Script : scratchpad verif72.py (analyze → _caption, _variant_line, _critical_mini, _explosive_lines).
+Note : _explosive_lines est affiché pour toutes les fiches d ; en prod il n'est pas envoyé au LLM
+pour une fiche piégeante (position 4).
+
+fiche chess_game_6023dc723255ce10 nico_color=white opening=Scotch Game: Göring Gambit, Double Pawn Sacrifice
+--- critique 1 sorte d coup 11 (white)
+FEN: r3kbnr/1ppbqppp/p1np4/8/Q1B1P3/2N2N2/PP3PPP/R1B2RK1 w kq - 2 11
+explosive_line_san: ['Bb5', 'Nf6', 'Re1', 'Qd8']
+explosive_point: None explosive_hunt: None
+explosive_defenses: []
+Position 1 — coup 11 (blancs) : joué ⚪ 11.Nd5, explosif 🟠 11.Bb5!? (meilleur 🟢 11.Re1)
+Variante : 11.Bb5 ; 11...Nf6 ; 12.Re1 ; 12...Qd8.
+Variante du meilleur coup : 11.Re1 ; 11...Ne5 ; 12.Qb3 attaque pion b7 ; 12...Nxc4 prend Bc4 ; 13.Qxc4 reprend, attaque pion c7 ; 13...Be6 attaque Qc4.
+mini: [('Coup explosif', 'Bb5 Nf6 Re1 Qd8'), ('Meilleur coup', 'Re1 Ne5 Qb3 Nxc4 Qxc4 Be6')]
+faits LLM :
+  explosif 11.Bb5!?
+  offre le fou (3)
+  réponse humaine la plus probable : Nf6 (37 %)
+  espérance face à un humain : Nico 60 % (meilleur coup : 67 %)
+  pari : face à un humain l'espérance n'est pas meilleure que le meilleur coup
+  variante : 11...Nf6 12.Re1 Qd8 (avance d'activité)
+  faits : 11...Nf6 12.Re1 12...Qd8
+  fin de variante : matériel : Nico 6 pions contre 7, % de gain Nico 55 %
+  fin de variante, attaquées : blancs Bb5 (par pion a6) ; noirs Nc6 (par Bb5)
+  si Nf6 (37 %) : 11...Nf6 12.Re1 Qd8 13.Bxc6 Bxc6 14.Qc4, 55 % pour Nico
+  si O-O-O (20 %) : 11...O-O-O 12.Bxa6 Ne5 13.Bb5 Bxb5 14.Nxb5, 75 % pour Nico
+  si Qd8 (15 %) : 11...Qd8 12.Bxc6 Bxc6 13.Qd4 Nf6 14.Rd1, 54 % pour Nico
+  si Ne5 (7 %) : 11...Ne5 12.Nxe5, 56 % pour Nico
+  si g6 (6 %) : 11...g6 12.Nd5 Qd8 13.Re1 Bg7 14.Bg5, 60 % pour Nico
+  si h6 (4 %) : 11...h6 12.Nd5 Qd8 13.Re1 Nf6 14.Nxf6+, 55 % pour Nico
+--- critique 2 sorte d coup 12 (white)
+FEN: r2qkbnr/1ppb1ppp/p1np4/3N4/Q1B1P3/5N2/PP3PPP/R1B2RK1 w kq - 4 12
+explosive_line_san: ['Bb5', 'axb5', 'Qxa8', 'Qxa8', 'Nxc7+', 'Kd8', 'Nxa8', 'Nf6', 'a4', 'b4']
+explosive_point: {'gain': 6, 'won': 'Qa8', 'prep': 4, 'pin': None, 'brought': None, 'defender': None} explosive_hunt: None
+explosive_defenses: ['Ke7']
+Position 2 — coup 12 (blancs) : joué ⚪ 12.Qc2, explosif 🟠 12.Bb5!? (meilleur 🟢 12.Re1)
+Variante : 12.Bb5 ; 12...axb5 prend Bb5, attaque Qa4 ; 13.Qxa8 prend Ra8, attaque pion b7, cloue Qd8 sur Ke8 ; 13...Qxa8 reprend ; 14.Nxc7+ prend pion c7, échec, attaque pion b5, Qa8 ; 14...Kd8 attaque Nc7 ; 15.Nxa8 prend Qa8 ; 15...Nf6 attaque pion e4 ; 16.a4 attaque pion b5 ; 16...b4.
+Pointe : 14.Nxc7+ prépare 15.Nxa8, qui gagne Qa8.
+Si 14...Ke7 (25 %) : 15.Nxa8 Nf6 16.Bg5 Kd8.
+Variante du meilleur coup : 12.Re1 ; 12...Be7 ; 13.Qb3 attaque pion b7 ; 13...Na5 attaque Qb3 ; 14.Qc3 attaque Na5, pion g7 ; 14...Nxc4 prend Bc4.
+mini: [('Coup explosif', 'Bb5 axb5 Qxa8 Qxa8 Nxc7+ Kd8 Nxa8 Nf6 a4 b4'), ('Si Ke7', 'Bb5 axb5 Qxa8 Qxa8 Nxc7+ Ke7 Nxa8 Nf6 Bg5 Kd8'), ('Meilleur coup', 'Re1 Be7 Qb3 Na5 Qc3 Nxc4')]
+faits LLM :
+  explosif 12.Bb5!?
+  offre le fou (3)
+  réponse humaine la plus probable : axb5 (67 %)
+  espérance face à un humain : Nico 64 % (meilleur coup : 57 %)
+  variante : 12...axb5 13.Qxa8 Qxa8 14.Nxc7+ Kd8 15.Nxa8 Nf6 16.a4 b4 (suite forcée)
+  faits : 12...axb5 (prend Bb5, attaque Qa4) 13.Qxa8 (prend Ra8, attaque pion b7, cloue Qd8 sur Ke8) 13...Qxa8 (reprend) 14.Nxc7+ (prend pion c7, échec, attaque pion b5, Qa8) 14...Kd8 (attaque Nc7) 15.Nxa8 (prend Qa8) 15...Nf6 (attaque pion e4) 16.a4 (attaque pion b5) 16...b4
+  fin de variante : matériel : Nico R contre B
+  fin de variante, attaquées : blancs pion e4 non défendu (par Nf6)
+  pointe (données) : 14.Nxc7+ prépare 15.Nxa8, qui gagne Qa8.
+  défenses réfutées (données) : Si 14...Ke7 (25 %) : 15.Nxa8 Nf6 16.Bg5 Kd8.
+  si axb5 (67 %) : 12...axb5 13.Qxa8, 71 % pour Nico
+  si Nge7 (12 %) : 12...Nge7 13.Re1 Ng6 14.Be2 Be7 15.Qb3, 49 % pour Nico
+  si Nf6 (9 %) : 12...Nf6 13.Nxf6+ Qxf6 14.Bg5 Qe6 15.Rac1, 48 % pour Nico
+  si Be7 (5 %) : 12...Be7 13.Bxc6 bxc6 14.Nc3 Nf6 15.e5, 47 % pour Nico
+--- critique 3 sorte d coup 13 (white)
+FEN: r2qk1nr/1ppbbppp/p1np4/3N4/2B1P3/5N2/PPQ2PPP/R1B2RK1 w kq - 6 13
+explosive_line_san: ['e5', 'dxe5', 'Be3']
+explosive_point: None explosive_hunt: None
+explosive_defenses: []
+Position 3 — coup 13 (blancs) : joué ⚪ 13.Nxe7, explosif 🟠 13.e5!? (meilleur 🟢 13.b4)
+Variante : 13.e5 ; 13...dxe5 prend pion e5 ; 14.Be3.
+Variante du meilleur coup : 13.b4 ; 13...Nf6 ; 14.Bb2 ; 14...O-O roque ; 15.Qc3 ; 15...b5 attaque Bc4.
+mini: [('Coup explosif', 'e5 dxe5 Be3'), ('Meilleur coup', 'b4 Nf6 Bb2 O-O Qc3 b5')]
+faits LLM :
+  explosif 13.e5!?
+  sacrifie 1 pion(s) sur la ligne
+  réponse humaine la plus probable : dxe5 (48 %)
+  espérance face à un humain : Nico 54 % (meilleur coup : 56 %)
+  pari : face à un humain l'espérance n'est pas meilleure que le meilleur coup
+  variante : 13...dxe5 14.Be3 (suite forcée)
+  faits : 13...dxe5 (prend pion e5) 14.Be3
+  fin de variante : matériel : Nico 5 pions contre 7
+  fin de variante, attaquées : noirs Be7 (par Nd5)
+  si dxe5 (48 %) : 13...dxe5 14.Be3, 51 % pour Nico
+  si Nxe5 (31 %) : 13...Nxe5 14.Nxe5 dxe5 15.Qb3 Bd6 16.Rd1, 56 % pour Nico
+  si Be6 (6 %) : 13...Be6 14.Rd1 dxe5 15.Nb6 cxb6 16.Rxd8+, 64 % pour Nico
+  si b5 (5 %) : 13...b5 14.Bb3 dxe5 15.Be3 Bd6 16.Ng5, 63 % pour Nico
+--- critique 4 sorte d coup 14 (white)
+FEN: r2qk2r/1ppbnppp/p1np4/8/2B1P3/5N2/PPQ2PPP/R1B2RK1 w kq - 0 14
+explosive_line_san: ['b4', 'O-O']
+explosive_point: None explosive_hunt: None
+explosive_defenses: []
+Position 4 — coup 14 (blancs) : joué 🔵 14.Qc3, explosif 🩵 14.b4!? (meilleur 🟢 14.Qc3)
+Variante : 14.b4 ; 14...O-O roque.
+Piège : 14.b4!? Si 14...Nxb4 (31 %), 68 % pour toi.
+Variante du meilleur coup : 14.Qc3 attaque pion g7.
+mini: [('Coup explosif', 'b4 O-O'), ('Piège', 'b4 Nxb4'), ('Meilleur coup', 'Qc3')]
+faits LLM :
+  explosif 14.b4!?
+  offre le pion (1)
+  réponse humaine la plus probable : O-O (43 %)
+  espérance face à un humain : Nico 58 % (meilleur coup : 52 %)
+  variante : 14...O-O (avance d'activité)
+  faits : 14...O-O (roque)
+  fin de variante : matériel : Nico B contre N, 6 pions contre 7, % de gain Nico 52 %
+  fin de variante, attaquées : blancs pion b4 non défendu (par Nc6)
+  si O-O (43 %) : 14...O-O 15.Bb2 Kh8 16.Ng5 Qe8 17.Bb3, 52 % pour Nico
+  si Nxb4 (31 %) : 14...Nxb4, 68 % pour Nico
+  si b5 (11 %) : 14...b5 15.Bb3 Be6 16.Bxe6 fxe6 17.Bg5, 52 % pour Nico
+  si h6 (5 %) : 14...h6 15.Bb2 b5 16.Bb3 f6 17.Nh4, 59 % pour Nico
+  si Ng6 (5 %) : 14...Ng6 15.Bb2 Be6 16.Bd5 Qd7 17.Bxg7, 51 % pour Nico
+
+Constat : attendu atteint pour 12.Bb5!? (position 2) : Variante jusqu'à 16...b4 (au-delà de 15.Nxa8),
+« Pointe : 14.Nxc7+ prépare 15.Nxa8, qui gagne Qa8. », une défense réfutée (14...Ke7) en ligne
+« Si … » et en miniature. 11.Bb5!? (position 1) : suite non prolongée, pas de pointe, sortie
+inchangée. 13.e5!? (position 3) : suite forcée d'un demi-coup plus longue, sans pointe ; pas de
+ligne « Pointe : ».
