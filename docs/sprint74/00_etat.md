@@ -66,7 +66,7 @@ Aucune (lots 1 à 4 tranchés le 2026-12-03).
 |---|---|---|---|
 | 01 | Module de calcul `chess_coach/player_stats.py` | `01_calculs.md` | ✅ |
 | 02 | `/ouvertures` avec précision + cadence longue via `/issue` | `02_ouvertures_cadence.md` | ✅ |
-| 03 | Commande `/precision` + section `CLAUDE.md` | `03_precision.md` | ⏳ |
+| 03 | Commande `/precision` + section `CLAUDE.md` | `03_precision.md` | ✅ |
 | 04 | Run live (Nico) | `04_run_live.txt` | ⏳ |
 
 ## Dettes
@@ -108,5 +108,10 @@ Tronçon 02 fait : `/ouvertures` affiche sous chaque bilan la ligne 🎯 (`_prec
 que le bilan) ; `openings_text` passe en `asyncio.to_thread` dans le handler, ≈ 5 à 6,5 s
 [deux mesures, 728 fiches]. Cadence longue (≥ 1 500 s), champ `cadence` prioritaire dans
 `filter_cadence`, `/issue <adversaire> rapide|blitz|longue` → `memory.writer.update_chess_game_cadence`.
-Suite : lire `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳ (03). Le run live
-(04) est joué par Nico.
+Tronçon 03 fait : `/precision` (`parse_precision_args`, `precision_text` dans
+`interfaces/meta_commands.py`, `_cmd_precision` dans `telegram_interface.py`, calcul en
+`asyncio.to_thread`). Mesure lecture seule [729 fiches, une mesure par axe] : ouverture 11,2 s
+(table d'ouvertures chargée au premier appel), structure 4,3 s, finale 1,7 s, phase 1,3 s,
+tactique 0,4 s. L'axe ouverture compte aussi les fiches à issue inconnue (l'axe finale les ignore,
+comme `endgame_stats`). Section « Statistiques d'échecs » ajoutée à `CLAUDE.md`.
+Suite : run live (04), joué par Nico.

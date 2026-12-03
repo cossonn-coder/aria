@@ -657,3 +657,126 @@ def no_consigne_text(number: str) -> str:
 def consignes_text(consignes: list[dict]) -> str:
     """Liste numérotée dans l'ordre d'enregistrement."""
     return "\n".join(f"{i}. {c['text']}" for i, c in enumerate(consignes, start=1)) or NO_CONSIGNES
+
+
+# =========================================================
+# /precision (sprint 74, tronçon 03) — statistiques joueur par axe
+# =========================================================
+# Calcul à la lecture par chess_coach.player_stats (rejeu des parties : quelques
+# secondes, le handler appelle precision_text via asyncio.to_thread).
+
+COMMANDS["precision"] = ("Précision vous / adversaires (/precision [ouverture|phase|structure|tactique|finale] "
+                         "[nom] [blancs|noirs] [jour|semaine|mois|année|tout] [rapide|blitz|longue])")
+
+PRECISION_AXES = ("ouverture", "phase", "structure", "tactique", "finale")
+_COLOR_WORDS = {"blancs": "white", "noirs": "black"}
+# Seuil d'effectif (Nico, lot 2) : en dessous, la ligne est masquée et comptée.
+PRECISION_MIN_N = 5
+NO_PRECISION_GAMES = "Aucune partie pour ces filtres."
+_PHASE_LABELS = {"opening": "Ouverture", "middlegame": "Milieu de partie", "endgame": "Finale"}
+_STRUCTURE_LABELS = {"open": "Ouverte", "semi_open": "Semi-ouverte", "closed": "Fermée"}
+# Ordre d'affichage du kickoff : meilleure, moins bonne, égale.
+_SITUATION_LABELS = {"better": "Meilleure", "worse": "Moins bonne", "equal": "Égale"}
+_THEME_LABELS = {"queen": "Dame", "rook_pawn": "Tour et pion", "king_pawn": "Roi et pion",
+                 "other": "Autres", "all": "Générale"}
+
+
+def parse_precision_args(args: list[str]) -> tuple[str, str, str | None, str, str | None]:
+    """Arguments de /precision → (axe, requête d'ouverture, couleur ou None, période, cadence).
+    Axe = premier mot s'il en est un (défaut « ouverture ») ; couleur retirée à n'importe quelle
+    place ; période et cadence lues par parse_period_args (période par défaut « all »)."""
+    axis = "ouverture"
+    if args and _plain(args[0]) in PRECISION_AXES:
+        axis, args = _plain(args[0]), args[1:]
+    color = next((_COLOR_WORDS[_plain(a)] for a in args if _plain(a) in _COLOR_WORDS), None)
+    args = [a for a in args if _plain(a) not in _COLOR_WORDS]
+    query, period, cadence, _ = parse_period_args(args)
+    return axis, query, color, period or "all", cadence
+
+
+def _count(n: int, unit: str) -> str:
+    return f"[{n} {unit}{'s' if n > 1 else ''}]"
+
+
+def _you_peers_line(label: str, you, peers, unit: str, precision: bool = True) -> str:
+    """« Label : 🎯 80,6 % [78 parties] · adv. 83,1 % · écart −2,5 · 🔵 » ; effectif adverse
+    affiché s'il diffère ; « adv. — » sans pairs. precision=False (% de victoires) : ni 🎯 ni note."""
+    parts = [f"{label} : {'🎯 ' if precision else ''}{_decimal(you.value)} % {_count(you.n, unit)}"]
+    if peers is None or peers.value is None:
+        parts.append("adv. —")
+    else:
+        count = f" {_count(peers.n, unit)}" if peers.n != you.n else ""
+        parts += [f"adv. {_decimal(peers.value)} %{count}", f"écart {_signed(you.value - peers.value)}"]
+    if precision:
+        parts.append(_GRADE_ICONS[player_stats.grade(you.value)])
+    return " · ".join(parts)
+
+
+def _masked_line(masked: int) -> list[str]:
+    return [f"{masked} ligne{'s' if masked > 1 else ''} masquée{'s' if masked > 1 else ''} "
+            f"(moins de {PRECISION_MIN_N})"] if masked else []
+
+
+def _rows_text(rows: list, unit: str, precision: bool = True) -> list[str]:
+    """rows = (libellé, Mean vous, Mean pairs) ; lignes sous le seuil masquées et comptées."""
+    shown = [r for r in rows if r[1].n >= PRECISION_MIN_N]
+    lines = [_you_peers_line(label, you, peers, unit, precision) for label, you, peers in shown]
+    return lines + _masked_line(len(rows) - len(shown))
+
+
+def _tactic_lines(themes: list) -> list[str]:
+    """Liste Lichess dans son ordre ; thème non suivi jamais masqué."""
+    lines, masked = [], 0
+    for theme in themes:
+        if not theme["tracked"]:
+            lines.append(f"{theme['label']} : non suivi")
+        elif theme["found"].n < PRECISION_MIN_N:
+            masked += 1
+        else:
+            lines.append(f"{theme['label']} : trouvée {theme['found'].value:.0f} % "
+                         f"{_count(theme['found'].n, 'coup')} · précision {theme['accuracy'].value:.0f} % · adv. —")
+    return lines + _masked_line(masked)
+
+
+def precision_text(games: list[dict], axis: str = "ouverture", query: str = "", color: str | None = None,
+                   period: str = "all", today: str | None = None) -> str:
+    """Texte de /precision : fiches filtrées par période, couleur et ouverture, puis l'axe demandé."""
+    games = _in_period(games, period, today)
+    if color:
+        games = [g for g in games if g.get("nico_color") == color]
+    if query:
+        groups = {game_opening_group(g) for g in games if g.get("opening")}
+        wanted = _plain(query)
+        matches = [g for g in groups if _plain(g) == wanted] or [g for g in groups if wanted in _plain(g)]
+        if not matches:
+            return f"Aucune ouverture ne correspond à « {query} ». Liste : /ouvertures"
+        if len(matches) > 1:
+            return f"Plusieurs ouvertures correspondent : {', '.join(sorted(matches))}."
+        games = [g for g in games if g.get("opening") and game_opening_group(g) == matches[0]]
+    if not games:
+        return NO_PRECISION_GAMES
+
+    if axis == "ouverture":
+        openings = player_stats.opening_stats(games)["openings"]
+        rows = [(f"{group} ({_COLOR_FR[side]})", s["accuracy"], s["accuracy_opponent"])
+                for (group, side), s in openings.items()]
+        # Plus précise en haut, plus faible en bas ; effectif = parties (n de la moyenne de Nico).
+        rows.sort(key=lambda r: -r[1].value)
+        return "\n".join(_rows_text(rows, "partie")) or NO_PRECISION_GAMES
+    if axis == "phase":
+        stats = player_stats.phase_stats(games)
+        rows = [(label, stats[k]["you"], stats[k]["peers"]) for k, label in _PHASE_LABELS.items()]
+        return "\n".join(_rows_text(rows, "coup")) or NO_PRECISION_GAMES
+    if axis == "structure":
+        stats = player_stats.structure_stats(games)
+        rows = [(label, stats[k]["you"], stats[k]["peers"]) for k, label in _STRUCTURE_LABELS.items()]
+        return "\n".join(_rows_text(rows, "coup")) or NO_PRECISION_GAMES
+    if axis == "tactique":
+        return "\n".join(_tactic_lines(player_stats.tactic_stats(games)))
+    stats = player_stats.endgame_stats(games)
+    wins = [(label, stats["situations"][k]["you"], stats["situations"][k]["peers"])
+            for k, label in _SITUATION_LABELS.items()]
+    themes = [(label, stats["themes"][k]["you"], stats["themes"][k]["peers"]) for k, label in _THEME_LABELS.items()]
+    lines = ["Victoire en finale :"] + _rows_text(wins, "partie", precision=False)
+    lines += ["", "Précision en finale :"] + _rows_text(themes, "coup")
+    return "\n".join(lines)

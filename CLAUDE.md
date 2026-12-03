@@ -132,6 +132,18 @@ voir `docs/architecture/memory_layers.md`) :
 Layout filesystem, backend chromadb-rust, quarantine
 (`.drift-*` / `.corrupt-*`) : voir `docs/architecture/chromadb_palace.md`.
 
+## Statistiques d'échecs (sprint 74)
+Calcul à la lecture depuis les fiches `chess_game` (`chess_coach/player_stats.py`, aucun
+stockage) ; pairs = adversaires de Nico dans les mêmes parties. Rejeu des parties : plusieurs
+secondes, les handlers passent par `asyncio.to_thread`.
+- `/precision [ouverture|phase|structure|tactique|finale] [nom d'ouverture] [blancs|noirs]
+  [jour|semaine|mois|année|tout] [rapide|blitz|longue]` : vous / adv. / écart / note par ligne,
+  lignes de moins de 5 (parties ou coups) masquées et comptées.
+- `/ouvertures` : sous chaque bilan, ligne 🎯 (précision, écart à la moyenne de Nico, adv., phases,
+  erreurs et coups de théorie par partie, note).
+- `/issue <adversaire> longue|rapide|blitz` : corrige la cadence de la dernière fiche (champ
+  `cadence`, prioritaire sur `time_control`).
+
 ## Style de code
 - Commentaires en français, professionnels et pédagogiques, code en anglais
 - Logging via `from logger import get_logger; log = get_logger(__name__)`

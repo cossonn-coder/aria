@@ -558,6 +558,15 @@ class TelegramInterface(BaseInterface):
             text = await asyncio.to_thread(meta_commands.openings_text, games, period=period)
             await self._deliver(update.effective_chat.id, text)
 
+    async def _cmd_precision(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        log.info("meta_command name=precision")
+        games = await asyncio.to_thread(self.bridge.load_chess_games)
+        axis, query, color, period, cadence = meta_commands.parse_precision_args(context.args or [])
+        games = meta_commands.filter_cadence(games, cadence)
+        # Rejeu des parties (sprint 74) : quelques secondes, hors boucle Telegram.
+        text = await asyncio.to_thread(meta_commands.precision_text, games, axis, query, color, period)
+        await self._deliver(update.effective_chat.id, text)
+
     def _game_url(self, game: dict) -> str:
         """Lien Mini App principale qui ouvre l'échiquier ARIA sur la fiche (sprint 65, 62-3) :
         start_param = id de fiche sans « chess_game_ » (16 hex)."""
