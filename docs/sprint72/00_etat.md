@@ -1,6 +1,6 @@
 # Sprint 72 — état du sprint
 
-**Phase** : B figée (Nico 2026-12-02 : « fige direct », options recommandées). Prochaine étape : `/sprint-auto sprint 72`.
+**Phase** : clos le 2026-12-03 sur run live (Nico : « les tests sont ok »). Tag `sprint-72`. Dette 67-2 fermée.
 **Sujet** : variante explosive jusqu'à la pointe, pour toutes les fiches de sorte d (dette 67-2,
 axe 3 de `docs/amelioration/2026-12-02.md`, axe 1 de `docs/amelioration/2026-11-25.md`).
 **Branche** : `feat/sprint72-pointe-explosive`, créée depuis `feat/sprint71-analyse-echiquier`
@@ -55,12 +55,14 @@ sur 12.Bb5!? (14.Nxc7+ prépare 15.Nxa8, qui gagne Qa8), sans calcul nouveau.
 |---|---|---|---|
 | 01 | Calcul : suite explosive forcée prolongée, pointe / chasse / défenses (`chess_coach`) | `01_calcul.md` | ✅ (675 verts ; `logical_pv_uci`, `explosive_line_san/point/hunt/defenses`, `assign_defenses` généralisé à deux pointes par fiche) |
 | 02 | Affichage : légende, miniature, faits LLM (router) + vérif VM putrapansi | `02_affichage.md` | ✅ (676 verts ; `_point_text`/`_hunt_text` param. `explosive` ; vérif VM : 12.Bb5!? → Variante jusqu'à 16...b4, « Pointe : 14.Nxc7+ prépare 15.Nxa8, qui gagne Qa8. », `verif_vm_putrapansi.txt`) |
-| 03 | Run live (Nico, prochaine vraie partie, avec celui du sprint 71) | `03_run_live.txt` | ⏳ |
+| 03 | Run live (Nico, prochaine vraie partie, avec celui du sprint 71) | `03_run_live.txt` | ✅ |
 
 Dettes : tableau dans `docs/sprint70/00_etat.md`, inchangé ; le sprint vise 67-2. Palace prod non
 touché (aucun champ neuf stocké).
 
 ## §REPRISE
+
+Sprint clos le 2026-12-03 ; suite au sprint 73 (`docs/sprint73/00_etat.md`). Historique :
 
 Lire : `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳. Tronçons 01 (calcul) et 02
 (affichage) faits ; vérif VM putrapansi conforme (`verif_vm_putrapansi.txt`). Prochaine étape :
