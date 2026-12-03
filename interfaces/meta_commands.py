@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from chess_coach.level import performance
+from chess_coach import player_stats
 from chess_coach.player_model import game_opening_group, opening_stats
 from chess_coach.summary import _COLOR_FR, _OUTCOME_FR
 from config import config
@@ -58,8 +59,8 @@ COMMANDS.update({
     "errors": "Avertissements et erreurs récents",
     "llm": "Derniers appels LLM",
     "intents": "Intents actifs",
-    "parties": "Bilan du jour et des 10 dernières (/parties [ouverture] [rapide|blitz] [details] [week|month|year|all])",
-    "ouvertures": "Statistiques par ouverture (/ouvertures [nom] [rapide|blitz] [day|week|month|year|all])",
+    "parties": "Bilan du jour et des 10 dernières (/parties [ouverture] [rapide|blitz|longue] [details] [week|month|year|all])",
+    "ouvertures": "Statistiques par ouverture (/ouvertures [nom] [rapide|blitz|longue] [day|week|month|year|all])",
 })
 
 # Racine du projet : cwd des appels git.
@@ -160,8 +161,8 @@ _PERIOD_LABELS = {"week": "7 derniers jours", "month": "30 derniers jours", "yea
 
 # Nombre de fiches du bilan « N dernières » de /parties sans details (sprint 64).
 LAST_GAMES = 10
-# Cadences reconnues en argument (sprint 64) ; bullet et classique absents des fiches.
-_CADENCE_WORDS = ("rapide", "blitz")
+# Cadences reconnues en argument (sprint 64, « longue » sprint 74) ; bullet absent des fiches.
+_CADENCE_WORDS = ("rapide", "blitz", "longue")
 
 
 def parse_period_args(args: list[str]) -> tuple[str, str | None, str | None, bool]:
@@ -179,18 +180,24 @@ def parse_period_args(args: list[str]) -> tuple[str, str | None, str | None, boo
 
 def game_cadence(time_control: str | None) -> str | None:
     """Cadence d'une fiche selon la règle chess.com : durée = base + 40 × incrément,
-    < 600 s → blitz, ≥ 600 s → rapide ; None si vide ou illisible (« - », « ? »…)."""
+    < 600 s → blitz, de 600 à 1 499 s → rapide, ≥ 1 500 s → longue (sprint 74) ;
+    None si vide ou illisible (« - », « ? »…)."""
     base, _, inc = (time_control or "").partition("+")
     if not base.isdigit() or (inc and not inc.isdigit()):
         return None
-    return "blitz" if int(base) + 40 * int(inc or 0) < 600 else "rapide"
+    seconds = int(base) + 40 * int(inc or 0)
+    if seconds < 600:
+        return "blitz"
+    return "rapide" if seconds < 1500 else "longue"
 
 
 def filter_cadence(games: list[dict], cadence: str | None) -> list[dict]:
-    """Fiches de la cadence demandée (fiches sans cadence exclues) ; toutes si cadence None."""
+    """Fiches de la cadence demandée (fiches sans cadence exclues) ; toutes si cadence None.
+    Le champ `cadence` corrigé par /issue (sprint 74) prime sur le time_control."""
     if cadence is None:
         return games
-    return [game for game in games if game_cadence(game.get("time_control")) == cadence]
+    return [game for game in games
+            if (game.get("cadence") or game_cadence(game.get("time_control"))) == cadence]
 
 
 def _in_period(games: list[dict], period: str, today: str | None) -> list[dict]:
@@ -318,14 +325,52 @@ def parties_opening_text(games: list[dict], query: str, today: str | None = None
 
 # ── /ouvertures ──────────────────────────────────────────────────────────────
 
+def _sorted_openings(games: list[dict]) -> list:
+    """(clé (groupe, couleur), OpeningStats) triés : nombre de parties, puis % de victoires,
+    puis nombre de nulles, chacun du plus grand au plus petit (sprint 64, 62-4)."""
+    return sorted(opening_stats(games).items(), key=lambda item: (-item[1].games, -item[1].win_rate, -item[1].draws))
+
+
 def _opening_stat_lines(games: list[dict]) -> list[str]:
-    """Une ligne par (groupe, couleur) : nombre de parties, puis % de victoires, puis nombre
-    de nulles, chacun du plus grand au plus petit (sprint 64, 62-4)."""
+    """Une ligne par (groupe, couleur), dans l'ordre de _sorted_openings."""
     return [
         f"{group} ({_COLOR_FR[color]}) : {s.wins} V, {s.draws} N, {s.losses} D — "
         f"{s.win_rate * 100:.0f} % [{s.games} partie{'s' if s.games > 1 else ''}]"
-        for (group, color), s in sorted(opening_stats(games).items(), key=lambda item: (-item[1].games, -item[1].win_rate, -item[1].draws))
+        for (group, color), s in _sorted_openings(games)
     ]
+
+
+# Icône de la note de précision (catégorie de coup, comme chess_router._COUNT_LINES, sprint 73).
+_GRADE_ICONS = {"best": "🔵", "excellent": "✳️", "good": "⚪", "inaccuracy": "🩷",
+                "mistake": "🔴", "blunder": "⚫"}
+_PHASE_SHORT = {"opening": "ouv", "middlegame": "milieu", "endgame": "finale"}
+
+
+def _signed(value: float) -> str:
+    """Écart signé, une décimale, virgule, vrai signe moins : « +1,2 », « −2,1 »."""
+    return ("+" if value >= 0 else "−") + _decimal(abs(value))
+
+
+def _precision_line(stats: dict, overall: float, games: int) -> str:
+    """Seconde ligne d'une ouverture dans /ouvertures (sprint 74) : précision de Nico et écart
+    à sa moyenne, adversaires, phases, erreurs et théorie par partie, note."""
+    accuracy = stats["accuracy"].value
+    parts = [f"🎯 {_decimal(accuracy)} % ({_signed(accuracy - overall)} vs ta moyenne)"]
+    opponent = stats["accuracy_opponent"]
+    if opponent.value is not None:
+        count = f" [{opponent.n} partie{'s' if opponent.n > 1 else ''}]" if opponent.n < games else ""
+        parts.append(f"adv. {_decimal(opponent.value)} %{count}")
+    for phase, label in _PHASE_SHORT.items():
+        mean = stats["phases"][phase]["you"].value
+        if mean is not None:
+            parts.append(f"{label} {mean:.0f}")
+    errors = stats["opening_errors"].value
+    detail = f"{errors:.2f}".replace(".", ",") + (" erreurs" if errors >= 2 else " erreur")
+    if stats["theory_moves"].value is not None:
+        detail += f" et {_decimal(stats['theory_moves'].value)} coups de théorie"
+    parts.append(f"{detail} par partie")
+    parts.append(_GRADE_ICONS[player_stats.grade(accuracy)])
+    return "  " + " · ".join(parts)
 
 
 def openings_text(games: list[dict], period: str = "all", today: str | None = None) -> str:
@@ -335,7 +380,12 @@ def openings_text(games: list[dict], period: str = "all", today: str | None = No
     games = _in_period(games, period, today)
     if not games:
         return NO_OPENINGS if period == "all" else _no_games_text(period)
-    lines = _opening_stat_lines(games)[::-1]
+    # Précision calculée sur les seules fiches à issue connue : même effectif que le bilan.
+    known = [g for g in games if g.get("outcome") in ("win", "draw", "loss")]
+    precision = player_stats.opening_stats(known)
+    lines = []
+    for (key, s), line in reversed(list(zip(_sorted_openings(games), _opening_stat_lines(games)))):
+        lines += [line, _precision_line(precision["openings"][key], precision["overall"].value, s.games)]
     unknown = sum(1 for g in games if g.get("outcome") not in ("win", "draw", "loss"))
     lines.append(f"Issue inconnue, non comptée : {unknown} fiche(s)")
     lines += _performance_line(games)
@@ -515,20 +565,28 @@ FORGET_TEXT = "🧹 Conversation oubliée. Les souvenirs restent."
 # memory.writer.update_chess_game_result ; ce module ne fait que les
 # calculs et les textes, sans LLM.
 
-COMMANDS["issue"] = "Corrige l'issue d'une partie (/issue <adversaire> victoire|nulle|défaite)"
+COMMANDS["issue"] = ("Corrige l'issue ou la cadence d'une partie "
+                     "(/issue <adversaire> victoire|nulle|défaite|rapide|blitz|longue)")
 
-ISSUE_USAGE = "Syntaxe : /issue <adversaire> victoire|nulle|défaite"
+ISSUE_USAGE = "Syntaxe : /issue <adversaire> victoire|nulle|défaite|rapide|blitz|longue"
 
 # Mot accepté (sans accent ni casse, cf. _plain) → outcome de la fiche.
 _ISSUE_WORDS = {"victoire": "win", "nulle": "draw", "defaite": "loss"}
 
 
 def parse_issue_args(args: list[str]) -> tuple[str, str] | None:
-    """Arguments de /issue → (adversaire, outcome) ; None si la syntaxe est invalide."""
+    """Arguments de /issue → (adversaire, outcome ou cadence) ; None si la syntaxe est
+    invalide. Une cadence (rapide|blitz|longue, sprint 74) est rendue telle quelle."""
     if len(args) != 2:
         return None
-    outcome = _ISSUE_WORDS.get(_plain(args[1]))
-    return (args[0], outcome) if outcome else None
+    word = _plain(args[1])
+    value = word if word in _CADENCE_WORDS else _ISSUE_WORDS.get(word)
+    return (args[0], value) if value else None
+
+
+def is_cadence(value: str) -> bool:
+    """Vrai si la valeur rendue par parse_issue_args est une cadence (pas une issue)."""
+    return value in _CADENCE_WORDS
 
 
 def latest_game_against(games: list[dict], opponent: str) -> dict | None:
@@ -548,6 +606,11 @@ def result_for(outcome: str, nico_color: str) -> str:
 def issue_text(game: dict, outcome: str) -> str:
     """« ✅ Issue corrigée : contre Tailor4321 (2026-11-11) → victoire. »"""
     return f"✅ Issue corrigée : contre {game['opponent']} ({_game_day(game)}) → {_OUTCOME_FR[outcome]}."
+
+
+def cadence_text(game: dict, cadence: str) -> str:
+    """« ✅ Cadence corrigée : contre Jonathan (2026-12-02) → longue. »"""
+    return f"✅ Cadence corrigée : contre {game['opponent']} ({_game_day(game)}) → {cadence}."
 
 
 def no_game_against_text(opponent: str) -> str:

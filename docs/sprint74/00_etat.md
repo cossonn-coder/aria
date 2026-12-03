@@ -65,7 +65,7 @@ Aucune (lots 1 à 4 tranchés le 2026-12-03).
 | # | Tronçon | Kickoff | État |
 |---|---|---|---|
 | 01 | Module de calcul `chess_coach/player_stats.py` | `01_calculs.md` | ✅ |
-| 02 | `/ouvertures` avec précision + cadence longue via `/issue` | `02_ouvertures_cadence.md` | ⏳ |
+| 02 | `/ouvertures` avec précision + cadence longue via `/issue` | `02_ouvertures_cadence.md` | ✅ |
 | 03 | Commande `/precision` + section `CLAUDE.md` | `03_precision.md` | ⏳ |
 | 04 | Run live (Nico) | `04_run_live.txt` | ⏳ |
 
@@ -103,5 +103,10 @@ côtés `"you"` / `"peers"`). Contrôle lecture seule sur le palace [728 fiches]
 90,2 % Nico [5 083 coups], structure ouverte 10 558 coups de Nico, conformes à la démonstration.
 Calcul de tous les blocs ≈ 14 s [une mesure, table d'ouvertures chargée au premier appel],
 surtout le rejeu des parties : à garder en tête pour l'affichage (02, 03).
-Suite : lire `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳ (02). Le run live
+Tronçon 02 fait : `/ouvertures` affiche sous chaque bilan la ligne 🎯 (`_precision_line`,
+`interfaces/meta_commands.py`), précision calculée sur les fiches à issue connue (même effectif
+que le bilan) ; `openings_text` passe en `asyncio.to_thread` dans le handler, ≈ 5 à 6,5 s
+[deux mesures, 728 fiches]. Cadence longue (≥ 1 500 s), champ `cadence` prioritaire dans
+`filter_cadence`, `/issue <adversaire> rapide|blitz|longue` → `memory.writer.update_chess_game_cadence`.
+Suite : lire `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳ (03). Le run live
 (04) est joué par Nico.

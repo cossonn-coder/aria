@@ -39,6 +39,7 @@ from interfaces import meta_commands
 from interfaces.base_interface import BaseInterface
 from memory.writer import (
     delete_consigne,
+    update_chess_game_cadence,
     update_chess_game_result,
     update_message_feedback,
     write_conversation_reset,
@@ -553,7 +554,8 @@ class TelegramInterface(BaseInterface):
             text = meta_commands.parties_opening_text(games, query, period=period, link=self._game_url)
             await self._deliver_html(update.effective_chat.id, text)
         else:
-            text = meta_commands.openings_text(games, period=period)
+            # Précision par ouverture (sprint 74) : rejeu des parties, quelques secondes hors boucle.
+            text = await asyncio.to_thread(meta_commands.openings_text, games, period=period)
             await self._deliver(update.effective_chat.id, text)
 
     def _game_url(self, game: dict) -> str:
@@ -574,7 +576,8 @@ class TelegramInterface(BaseInterface):
         await self._deliver(chat_id, meta_commands.FORGET_TEXT)
 
     async def _cmd_issue(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Corrige result / outcome de la fiche la plus récente contre l'adversaire nommé."""
+        """Corrige result / outcome, ou la cadence (sprint 74), de la fiche la plus récente
+        contre l'adversaire nommé."""
         log.info("meta_command name=issue")
         chat_id = update.effective_chat.id
         parsed = meta_commands.parse_issue_args(context.args or [])
@@ -586,6 +589,11 @@ class TelegramInterface(BaseInterface):
         game = meta_commands.latest_game_against(games, opponent)
         if game is None:
             await self._deliver(chat_id, meta_commands.no_game_against_text(opponent))
+            return
+        if meta_commands.is_cadence(outcome):
+            await asyncio.to_thread(update_chess_game_cadence, game["id"], outcome)
+            log.info("meta_issue doc_id=%s cadence=%s", game["id"], outcome)
+            await self._deliver(chat_id, meta_commands.cadence_text(game, outcome))
             return
         result = meta_commands.result_for(outcome, game["nico_color"])
         await asyncio.to_thread(update_chess_game_result, game["id"], result, outcome)

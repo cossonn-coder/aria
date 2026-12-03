@@ -365,6 +365,11 @@ def test_update_chess_game_result_passes_only_result_and_outcome(fake_col):
     assert fake_col.calls == [{"ids": ["chess_game_x"], "metadatas": [{"result": "0-1", "outcome": "win"}]}]
 
 
+def test_update_chess_game_cadence_passes_only_cadence(fake_col):
+    w.update_chess_game_cadence("chess_game_x", "longue")
+    assert fake_col.calls == [{"ids": ["chess_game_x"], "metadatas": [{"cadence": "longue"}]}]
+
+
 # ── Consignes durables (sprint 56, tronçon 04) ───────────────────────────────
 
 def test_write_consigne_structural_fields_and_delete(fake_col):

@@ -90,14 +90,18 @@ def test_parties_opening_text_report_of_the_day_only():
 
 
 def test_openings_text_format_order_and_unknown_line():
-    goring = {"opening": "x", "opening_group": "Göring Gambit", "nico_color": "white"}
+    goring = {"opening": "x", "opening_group": "Göring Gambit", "nico_color": "white", "accuracy": 80.0}
     games = [{**goring, "outcome": o} for o in ["win"] * 5 + ["loss"] * 3]
-    games += [{"opening": "x", "opening_group": "Dutch Defense", "nico_color": "black", "outcome": "draw"},
+    games += [{"opening": "x", "opening_group": "Dutch Defense", "nico_color": "black", "outcome": "draw",
+               "accuracy": 89.0},
               {**goring, "outcome": "unknown"}]
 
+    # Sprint 74 : seconde ligne de précision ; moyenne toutes ouvertures (8 × 80 + 89) / 9 = 81.
     assert meta_commands.openings_text(games).splitlines() == [
         "Dutch Defense (noirs) : 0 V, 1 N, 0 D — 0 % [1 partie]",
+        "  🎯 89,0 % (+8,0 vs ta moyenne) · 0,00 erreur et 0,0 coups de théorie par partie · ✳️",
         "Göring Gambit (blancs) : 5 V, 0 N, 3 D — 62 % [8 parties]",
+        "  🎯 80,0 % (−1,0 vs ta moyenne) · 0,00 erreur et 0,0 coups de théorie par partie · ⚪",
         "Issue inconnue, non comptée : 1 fiche(s)",
     ]
     assert meta_commands.openings_text([]) == meta_commands.NO_OPENINGS
@@ -182,8 +186,8 @@ def test_opening_report_two_colors_two_sections_most_played_last():
 
 def test_performance_line_with_last_five():
     # 6 parties à Elo adverse 1500 : la plus ancienne (date) est la seule défaite.
-    games = [_opening_game("win", elo_opponent=1500, date=f"2026.10.0{i}") for i in range(2, 7)]
-    games.append(_opening_game("loss", elo_opponent=1500, date="2026.10.01"))
+    games = [_opening_game("win", elo_opponent=1500, date=f"2026.10.0{i}", accuracy=80.0) for i in range(2, 7)]
+    games.append(_opening_game("loss", elo_opponent=1500, date="2026.10.01", accuracy=80.0))
     lines = meta_commands.opening_report_text(games, "goring").splitlines()
     assert lines[-1] == "Performance : 1780 [6 parties] · 5 dernières : 2300"
     assert meta_commands.openings_text(games).splitlines()[-1] == lines[-1]
@@ -356,3 +360,26 @@ def test_parties_text_details_with_link_html_lines():
     assert f'<a href="{url}">90 % · Göring Gambit (blancs) · contre a&amp;b · victoire · 2026-11-04</a>' in lines
     blocks = meta_commands.opening_report_text(games, "goring", link=link).split("\n\n")
     assert blocks[0].splitlines()[1].startswith(f'<a href="{url}">90 %')
+
+
+# ── Sprint 74 : précision dans /ouvertures, cadence longue, /issue cadence ───
+
+def test_openings_text_opponent_accuracy_keeps_its_count():
+    games = [_opening_game("win", accuracy=90.0, accuracy_opponent=70.0), _opening_game("loss", accuracy=90.0)]
+    line = meta_commands.openings_text(games).splitlines()[1]
+    assert line.startswith("  🎯 90,0 % (+0,0 vs ta moyenne) · adv. 70,0 % [1 partie] · ")
+
+
+def test_game_cadence_long_and_filter_prefers_field():
+    assert [meta_commands.game_cadence(tc) for tc in ("1800", "900+10", "900+15")] == ["longue", "rapide", "longue"]
+    games = [{"time_control": "600", "cadence": "longue"}, {"time_control": "1800"}, {"time_control": "600"}]
+    assert meta_commands.filter_cadence(games, "longue") == games[:2]
+    assert meta_commands.parse_period_args(["longue"])[2] == "longue"
+
+
+def test_issue_cadence_word():
+    opponent, value = meta_commands.parse_issue_args(["Jonathan", "Longue"])
+    assert (opponent, value, meta_commands.is_cadence(value)) == ("Jonathan", "longue", True)
+    assert not meta_commands.is_cadence(meta_commands.parse_issue_args(["x", "nulle"])[1])
+    game = {"opponent": "Jonathan", "date": "2026.12.02"}
+    assert meta_commands.cadence_text(game, "longue") == "✅ Cadence corrigée : contre Jonathan (2026-12-02) → longue."
