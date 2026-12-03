@@ -15,15 +15,31 @@ la ligne « 🎯 Précision » n'apparaît plus que dans l'échiquier.
   le titre de la légende de la courbe, avant le Bilan, avec l'alerte ⚠️ quand la précision adverse est
   suspecte. Si la légende est trop longue, c'est le Bilan qui est raccourci, jamais la précision.
 
+- 2026-12-03 (Nico, après le live du tronçon 01) : la légende Telegram ne garde que des chiffres,
+  le reste va dans l'échiquier. Le Bilan du LLM sort de la légende. Contenu : nombre de coups,
+  précision, puis une ligne par catégorie « toi · adversaire » : brillants, meilleurs, excellents,
+  bons, imprécisions, erreurs, manqués, gaffes ; puis une note de 1 à 5 en ouverture, tactique et
+  stratégie (Nico seul).
+  - excellent = coup correct qui perd moins de 3 pts, bon = 3 à 10 pts ;
+  - manqué = réponse qui perd ≥ 10 pts à une erreur adverse ≥ 20 pts (règle de la ligne 🔎, sans
+    les explosifs) ;
+  - un coup tombe dans une seule catégorie : brillant, sinon manqué, sinon sa qualité ;
+  - axes : ouverture = coups 1 à 10 (phase existante) ; tactique = après, quand le meilleur coup a
+    un motif tactique (`motifs`) ; stratégie = le reste. Note = moyenne de la précision Lichess
+    par coup ; ★ à partir de 60 %, une de plus par tranche de 10 points (≥ 90 % → 5) — barème
+    choisi par Claude Code, à corriger si Nico le veut ; « — » sans coup.
+
 ## Tronçons
 
 | # | Tronçon | État |
 |---|---|---|
 | 01 | Précision dans la légende de la courbe (`chess_router.py`) | ✅ |
-| 02 | Run live (Nico, prochaine vraie partie) | ⏳ |
+| 02 | Légende chiffrée sans Bilan (`summary.py`, `chess_router.py`) | ✅ |
+| 03 | Run live (Nico, prochaine vraie partie) | ⏳ |
 
 ## §REPRISE
 
-Lire : `CLAUDE.md`, ce fichier. Tronçon 01 fait (676 tests verts) : `_accuracy_lines` partagée par le bilan
-et `_curve_caption`. Reste le run live : à la prochaine partie, la légende de la courbe montre
-« 🎯 Précision » sous le titre.
+Lire : `CLAUDE.md`, ce fichier. Tronçon 01 validé en live (partie serg1234565 du 2026-12-03).
+Tronçon 02 fait (677 tests verts) : `move_counts` / `axis_stars` (`chess_coach/summary.py`),
+`_curve_caption` sans Bilan. Vérif VM sur serg1234565 : 18 coups, toi 13 meilleurs · 3 excellents
+· 1 bon · 1 imprécision ; adversaire 9 · 2 · 4 · 2 ; notes 5 ★ partout. Reste le run live (tronçon 03).

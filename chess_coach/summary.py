@@ -164,6 +164,52 @@ def story_line(plies: list, nico_color: str, outcome: str) -> str:
     return line
 
 
+# Sprint 73 : bilan chiffré de la légende Telegram (décisions de Nico du 2026-12-03).
+_EXCELLENT_MAX = 3  # perte (pts) sous laquelle un coup correct est « excellent »
+_MISSED_OPPONENT_MIN, _MISSED_REPLY_MIN = 20, 10  # règle de la ligne 🔎 (erreur non punie)
+MOVE_CATEGORIES = ("brilliant", "best", "excellent", "good", "inaccuracy", "mistake", "missed", "blunder")
+_STAR_THRESHOLDS = (60, 70, 80, 90)  # une ★ de plus par seuil de précision moyenne franchi
+AXES = ("opening", "tactics", "strategy")
+
+
+def move_counts(plies: list, color: str) -> dict:
+    """Nombre de coups de color par catégorie, chaque coup dans une seule : brillant, sinon
+    manqué (réponse qui perd ≥ 10 pts à une erreur adverse ≥ 20 pts), sinon sa qualité,
+    « correct » coupé en excellent (< 3 pts) et bon."""
+    counts = dict.fromkeys(MOVE_CATEGORIES, 0)
+    for i, p in enumerate(plies):
+        if p.color != color:
+            continue
+        prev = plies[i - 1] if i > 0 else None
+        if is_brilliant(p.fen_before, p.uci, p.win_before, p.loss):
+            category = "brilliant"
+        elif prev is not None and prev.loss >= _MISSED_OPPONENT_MIN and p.loss >= _MISSED_REPLY_MIN:
+            category = "missed"
+        elif p.quality == "correct":
+            category = "excellent" if p.loss < _EXCELLENT_MAX else "good"
+        else:
+            category = p.quality
+        counts[category] += 1
+    return counts
+
+
+def axis_stars(plies: list, color: str) -> dict:
+    """Note de 1 à 5 de color par axe : ouverture (coups 1 à 10), tactique (ensuite, quand le
+    meilleur coup a un motif tactique), stratégie (le reste). Note = 1 + nombre de seuils
+    _STAR_THRESHOLDS franchis par la précision moyenne par coup ; None si l'axe n'a aucun coup."""
+    groups = {axis: [] for axis in AXES}
+    for p in plies:
+        if p.color != color:
+            continue
+        axis = "opening" if p.phase == "opening" else "tactics" if p.motifs else "strategy"
+        groups[axis].append(_accuracy(_effective_loss(p)))
+    stars = {}
+    for axis, values in groups.items():
+        mean = sum(values) / len(values) if values else None
+        stars[axis] = None if mean is None else 1 + sum(mean >= t for t in _STAR_THRESHOLDS)
+    return stars
+
+
 def summarize(analysis: GameAnalysis) -> dict:
     """GameAnalysis → métadonnées scalaires de la fiche `chess_game`."""
     headers = analysis.headers

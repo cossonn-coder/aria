@@ -40,7 +40,8 @@ from chess_coach.player_model import LABELS, MATE_LABELS, build_profile, game_op
 from chess_coach.render import (ALT_ARROW, CURVE_BEST, CURVE_CORRECT, CURVE_NEUTRAL, TRAP_ARROW, error_arrow,
                                 render_curve, render_position)
 from chess_coach.structure import structure_line
-from chess_coach.summary import nico_wins, story_line, story_plies, summarize, summary_text
+from chess_coach.summary import (AXES, axis_stars, move_counts, nico_wins, story_line, story_plies, summarize,
+                                 summary_text)
 from config import config
 from cognition.cognitive_classifier import MOVE_CITE_RE, POSITION_CITE_RE, _SAN_MOVE_RE
 from cognition.cognitive_context import CHESS_ANALYSIS_MARKER, CognitiveOperation
@@ -1085,20 +1086,36 @@ def _fit_entry(entry: str, budget: int) -> str:
     return (head[:ends[-1]] if ends else head).rstrip() + " …"
 
 
-def _curve_caption(title: str, llm_text: str, url: str | None, summary: dict) -> str:
+# Sprint 73 : lignes du bilan chiffré de la légende Telegram, dans l'ordre affiché.
+_COUNT_LINES = (("brilliant", "💥 Brillants"), ("best", "🔵 Meilleurs"), ("excellent", "✳️ Excellents"),
+                ("good", "⚪ Bons"), ("inaccuracy", "🩷 Imprécisions"), ("mistake", "🔴 Erreurs"),
+                ("missed", "❓ Manqués"), ("blunder", "⚫ Gaffes"))
+_AXES_FR = {"opening": "Ouverture", "tactics": "Tactique", "strategy": "Stratégie"}
+
+
+def _stars(note: int | None) -> str:
+    """« ★★★★☆ » pour une note de 1 à 5, « — » sans note."""
+    return "—" if note is None else "★" * note + "☆" * (5 - note)
+
+
+def _curve_caption(title: str, url: str | None, summary: dict, analysis) -> str:
     """
-    Légende de la courbe, seule image envoyée (sprint 71) : titre, précision des deux
-    camps (sprint 73), paragraphe « Bilan » du LLM, puis la ligne du lien vers l'échiquier
-    si `url` est connue. Tient dans _CAPTION_MAX : le Bilan est coupé si besoin, jamais
-    la précision ni le lien.
+    Légende de la courbe, seule image envoyée (sprint 71). Sprint 73 : que des chiffres,
+    le texte du LLM reste dans l'échiquier. Titre et nombre de coups, précision des deux
+    camps, coups par catégorie « toi · adversaire », notes de Nico par axe, puis la ligne du
+    lien vers l'échiquier si `url` est connue.
     """
-    title = "\n".join([title] + _accuracy_lines(summary))
-    link = f"\n{ANALYSIS_LINK_PREFIX}{url}" if url else ""
-    match = _LEVEL_RE.search(llm_text)
-    bilan = llm_text[match.start():].split("\n\n")[0].strip() if match else ""
-    if bilan:
-        bilan = "\n" + _fit_entry(bilan, _CAPTION_MAX - len(title) - len(link) - 1)
-    return title + bilan + link
+    color = analysis.nico_color
+    opponent = "black" if color == "white" else "white"
+    nico, opp = move_counts(analysis.plies, color), move_counts(analysis.plies, opponent)
+    lines = [f"{title} — {analysis.plies[-1].move_number} coups"] + _accuracy_lines(summary)
+    lines.append("toi · adversaire")
+    lines += [f"{label} {nico[key]} · {opp[key]}" for key, label in _COUNT_LINES]
+    stars = axis_stars(analysis.plies, color)
+    lines.append(" · ".join(f"{_AXES_FR[axis]} {_stars(stars[axis])}" for axis in AXES))
+    if url:
+        lines.append(f"{ANALYSIS_LINK_PREFIX}{url}")
+    return "\n".join(lines)
 
 
 def _split_entries(text: str, images: list) -> tuple:
@@ -1627,10 +1644,10 @@ class ChessExecutionRouter(BaseRouter):
                 log.exception("chess_minis_write ERROR hash=%s", game_hash)
         durations["miniatures"] = time.monotonic() - start
         log.info("chess_timing %s", " ".join(f"{k}={v:.1f}s" for k, v in durations.items()))
-        # Telegram ne reçoit que la courbe : titre, Bilan et lien vers l'échiquier en légende.
+        # Telegram ne reçoit que la courbe : titre, bilan chiffré et lien vers l'échiquier en légende.
         url = (f"https://t.me/{config.bot_username}?startapp={game_hash}"
                if written and config.bot_username else None)
-        caption = _curve_caption(title, rest, url, summary)
+        caption = _curve_caption(title, url, summary, analysis)
         return {"text": "", "images": [{"path": str(curve_path), "caption": caption}]}
 
     def _build_enriched(self, analysis, message: str, anchor: str, summary: dict,
