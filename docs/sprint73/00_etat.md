@@ -19,9 +19,11 @@ la ligne « 🎯 Précision » n'apparaît plus que dans l'échiquier.
 
 | # | Tronçon | État |
 |---|---|---|
-| 01 | Précision dans la légende de la courbe (`chess_router.py`) | ⏳ |
+| 01 | Précision dans la légende de la courbe (`chess_router.py`) | ✅ |
 | 02 | Run live (Nico, prochaine vraie partie) | ⏳ |
 
 ## §REPRISE
 
-Lire : `CLAUDE.md`, ce fichier.
+Lire : `CLAUDE.md`, ce fichier. Tronçon 01 fait (676 tests verts) : `_accuracy_lines` partagée par le bilan
+et `_curve_caption`. Reste le run live : à la prochaine partie, la légende de la courbe montre
+« 🎯 Précision » sous le titre.

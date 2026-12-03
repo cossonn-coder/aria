@@ -118,7 +118,7 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
     assert "Historique (données) : 2 parties saison 1, classement global" in delegated["content"]
     # Sprint 71 : seule la courbe part, sans texte ; LLM sans Bilan → légende = titre.
     assert result["text"] == ""
-    assert result["images"][0]["caption"] == "explication"
+    assert result["images"][0]["caption"] == "explication\n🎯 Précision : toi 41 % (1307)"
     assert len(result["images"]) == 1
     minis = json.loads(minis_json)
     assert minis[0]["caption"].startswith("Position 1 — coup 17 (noirs) : joué 🔴 17...Ng4+")
@@ -491,11 +491,12 @@ def test_entries_move_to_captions(monkeypatch, tmp_path, saved):
         f"Partie contre Ami\n{_STORY}\n\nBilan : solide. Peu d'erreurs.\n\n🎯 ")
     assert "\n\n🎮 Progression" in report
     # Sprint 71 : Telegram reçoit la courbe seule, légende = titre + Bilan + lien vers l'échiquier.
+    # Sprint 73 : précision sous le titre.
     game_hash = hashlib.sha256(b"a7a6a7a6").hexdigest()[:16]
     assert result["text"] == ""
     assert len(result["images"]) == 1 and result["images"][0]["path"].endswith("_curve.png")
     assert result["images"][0]["caption"] == (
-        "Partie contre Ami\nBilan : solide. Peu d'erreurs.\n"
+        "Partie contre Ami\n🎯 Précision : toi 41 % (1307)\nBilan : solide. Peu d'erreurs.\n"
         f"♟ Voir l'analyse : https://t.me/aria_bot?startapp={game_hash}")
 
 
@@ -504,7 +505,7 @@ def test_missing_entry_keeps_current_behavior(monkeypatch, tmp_path, saved):
     result = _run_with_llm_text(monkeypatch, tmp_path, llm)
 
     # Sprint 71 : le Bilan reste en légende de la courbe même en repli.
-    assert result["images"][0]["caption"] == "Partie contre Ami\nBilan : solide."
+    assert result["images"][0]["caption"] == "Partie contre Ami\n🎯 Précision : toi 41 % (1307)\nBilan : solide."
     assert _report(saved).startswith(llm.replace("\n", f"\n{_STORY}\n", 1) + "\n\n🎯 ")
     # Repli : légende = ligne factuelle + ligne « Variante : » du code, rien d'autre.
     assert _captions(saved)[0].count("\n") == 1
@@ -638,7 +639,7 @@ def test_multi_games_grouped_answer(monkeypatch, tmp_path):
     )
 
     # Sprint 71 : une courbe par partie, légende préfixée ; plus de bloc de texte par partie.
-    assert [i["caption"] for i in result["images"]] == ["Partie 1 — explication", "Partie 2 — explication"]
+    assert [i["caption"] for i in result["images"]] == ["Partie 1 — explication\n🎯 Précision : toi 41 %", "Partie 2 — explication\n🎯 Précision : toi 41 %"]
     assert result["text"] == ""
     assert write_game.call_count == 2
 
@@ -704,7 +705,7 @@ def test_multi_games_known_and_repeated(monkeypatch, tmp_path):
     assert analyze.call_count == 1
     assert write_game.call_count == 1
     assert result["text"] == "Partie 1 — déjà envoyée\n\nPartie 3 — déjà envoyée"
-    assert [i["caption"] for i in result["images"]] == ["Partie 2 — explication"]
+    assert [i["caption"] for i in result["images"]] == ["Partie 2 — explication\n🎯 Précision : toi 41 %"]
 
 
 def test_multi_games_all_known_text_only(monkeypatch, tmp_path):
@@ -984,7 +985,7 @@ def test_conversion_line_and_miniature_before_curve(monkeypatch, tmp_path, saved
     assert "Conversion (données) : 🔄 Conversion" in llm_exec.execute.call_args.args[0]["content"]
     assert _captions(saved) == [
         "Conversion — coup 3 : idée répétée 🟢 3.Kd2 (activer le roi), proposée 3 fois ; joué ⚪ 3.b3"]
-    assert [img["caption"] for img in result["images"]] == ["Partie contre Ami\nBilan : à travailler."]
+    assert [img["caption"] for img in result["images"]] == ["Partie contre Ami\n🎯 Précision : toi 100 % · adversaire 100 %\nBilan : à travailler."]
 
 
 def test_game_without_clock_forbids_time_talk(monkeypatch, tmp_path, saved):

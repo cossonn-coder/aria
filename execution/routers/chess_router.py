@@ -748,23 +748,30 @@ def _repertoire_lines(rep, nico_color: str) -> list:
     return lines
 
 
+def _accuracy_lines(summary: dict) -> list:
+    """Ligne 🎯 de précision des deux camps, plus l'alerte ⚠️ si la précision adverse est
+    suspecte (sprint 56). Partagée par le bilan de l'échiquier et la légende Telegram (sprint 73)."""
+    if summary["accuracy"] is None:
+        return []
+    # Sprint 52 : Elo officiel de chaque camp entre parenthèses, quand il est connu.
+    line = f"🎯 Précision : toi {summary['accuracy']:.0f} %" + _elo_suffix(summary["elo_nico"])
+    if summary["accuracy_opponent"] is not None:
+        line += f" · adversaire {summary['accuracy_opponent']:.0f} %" + _elo_suffix(summary["elo_opponent"])
+    lines = [line]
+    # Sprint 56 : précision adverse anormalement haute sur une partie assez longue.
+    acc_opp = summary["accuracy_opponent"]
+    if (acc_opp is not None and summary["opponent_moves"] >= _SUSPECT_MIN_MOVES
+            and acc_opp >= _SUSPECT_MIN_ACCURACY):
+        elo = summary["elo_opponent"]
+        lines.append(f"⚠️ Précision adverse {acc_opp:.0f} % sur {summary['opponent_moves']} coups"
+                     + (f" ({elo} Elo)" if elo is not None else "") + " : à surveiller")
+    return lines
+
+
 def _moves_line(summary: dict, analysis) -> str:
     """Bloc déterministe sous le texte LLM (tronçon 08, sprint 50) : précision, meilleurs
     coups et erreurs des deux camps, coups brillants, meilleur et pire coup, clé des pastilles."""
-    lines = []
-    if summary["accuracy"] is not None:
-        # Sprint 52 : Elo officiel de chaque camp entre parenthèses, quand il est connu.
-        line = f"🎯 Précision : toi {summary['accuracy']:.0f} %" + _elo_suffix(summary["elo_nico"])
-        if summary["accuracy_opponent"] is not None:
-            line += f" · adversaire {summary['accuracy_opponent']:.0f} %" + _elo_suffix(summary["elo_opponent"])
-        lines.append(line)
-        # Sprint 56 : précision adverse anormalement haute sur une partie assez longue.
-        acc_opp = summary["accuracy_opponent"]
-        if (acc_opp is not None and summary["opponent_moves"] >= _SUSPECT_MIN_MOVES
-                and acc_opp >= _SUSPECT_MIN_ACCURACY):
-            elo = summary["elo_opponent"]
-            lines.append(f"⚠️ Précision adverse {acc_opp:.0f} % sur {summary['opponent_moves']} coups"
-                         + (f" ({elo} Elo)" if elo is not None else "") + " : à surveiller")
+    lines = _accuracy_lines(summary)
     lines.append(f"Meilleurs coups : toi {summary['nico_best']}/{summary['nico_moves']}"
                  f" · adversaire {summary['opponent_best']}/{summary['opponent_moves']}")
     lines.append(f"Erreurs : toi {_errors_by_gravity(summary, 'nico')}"
@@ -1078,12 +1085,14 @@ def _fit_entry(entry: str, budget: int) -> str:
     return (head[:ends[-1]] if ends else head).rstrip() + " …"
 
 
-def _curve_caption(title: str, llm_text: str, url: str | None) -> str:
+def _curve_caption(title: str, llm_text: str, url: str | None, summary: dict) -> str:
     """
-    Légende de la courbe, seule image envoyée (sprint 71) : titre, paragraphe
-    « Bilan » du LLM, puis la ligne du lien vers l'échiquier si `url` est connue.
-    Tient dans _CAPTION_MAX : le Bilan est coupé si besoin, jamais le lien.
+    Légende de la courbe, seule image envoyée (sprint 71) : titre, précision des deux
+    camps (sprint 73), paragraphe « Bilan » du LLM, puis la ligne du lien vers l'échiquier
+    si `url` est connue. Tient dans _CAPTION_MAX : le Bilan est coupé si besoin, jamais
+    la précision ni le lien.
     """
+    title = "\n".join([title] + _accuracy_lines(summary))
     link = f"\n{ANALYSIS_LINK_PREFIX}{url}" if url else ""
     match = _LEVEL_RE.search(llm_text)
     bilan = llm_text[match.start():].split("\n\n")[0].strip() if match else ""
@@ -1621,7 +1630,7 @@ class ChessExecutionRouter(BaseRouter):
         # Telegram ne reçoit que la courbe : titre, Bilan et lien vers l'échiquier en légende.
         url = (f"https://t.me/{config.bot_username}?startapp={game_hash}"
                if written and config.bot_username else None)
-        caption = _curve_caption(title, rest, url)
+        caption = _curve_caption(title, rest, url, summary)
         return {"text": "", "images": [{"path": str(curve_path), "caption": caption}]}
 
     def _build_enriched(self, analysis, message: str, anchor: str, summary: dict,
