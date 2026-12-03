@@ -1,6 +1,6 @@
 # Sprint 71 — état du sprint
 
-**Phase** : B figée (OK Nico 2026-12-02). Prochaine étape : `/sprint-auto sprint 71`.
+**Phase** : clos le 2026-12-03 sur run live (Nico : « les tests sont ok »). Tag `sprint-71`.
 **Sujet** : réponse concise après une partie (courbe + bilan très concis + lien), toute la finesse
 de l'analyse dans l'échiquier (demande de Nico, 2026-12-02).
 **Branche** : `feat/sprint71-analyse-echiquier` (depuis `main`, tag `sprint-70`).
@@ -59,7 +59,7 @@ sur pc j'attends une suggestion de ta part ».
 | 01 | Réponse concise : courbe + titre + Bilan 2-3 phrases + bouton ; `report_text` sur la fiche (router, writer, interface Telegram, config) | `01_reponse_concise.md` | ✅ |
 | 02 | Panneau « Analyse » (PC) / onglet Miniatures (mobile) : bilan complet + cartes, lecture directe, 🎯 exercice (`board_interface`, `index.html`) | `02_panneau_analyse.md` | ✅ |
 | 03 | 👍/👎 + commentaire par fiche dans l'échiquier → `aria_feedback` (writer, `/feedback`, page) | `03_retours_echiquier.md` | ✅ |
-| 04 | Run live (Nico, prochaine vraie partie) | `04_run_live.txt` | ⏳ |
+| 04 | Run live (Nico, prochaine vraie partie) | `04_run_live.txt` | ✅ |
 
 Dettes : tableau dans `docs/sprint70/00_etat.md`, inchangé. Aucune fermée d'avance. Palace prod :
 seulement des champs ajoutés (`report_text` sur les fiches neuves, retours `board_*`), sans migration.
@@ -119,6 +119,9 @@ seulement des champs ajoutés (`report_text` sur les fiches neuves, retours `boa
   **Non vérifié** : rendu et clics en navigateur / webview Telegram.
 
 ## §REPRISE
+
+Sprint clos le 2026-12-03 (run live OK, joué avec celui du sprint 72) ; suite au sprint 72
+(`docs/sprint72/00_etat.md`). Historique :
 
 Lire : `CLAUDE.md`, ce fichier, puis `04_run_live.txt` (tronçon 04, run live par Nico). Tronçons
 01 à 03 faits. Rendu du panneau (02) et 👍 👎 (03) jamais vus en navigateur : à regarder en
