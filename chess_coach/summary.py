@@ -164,6 +164,61 @@ def story_line(plies: list, nico_color: str, outcome: str) -> str:
     return line
 
 
+# Sprint 73 : bilan chiffré de la légende Telegram (décisions de Nico du 2026-12-03).
+_EXCELLENT_MAX = 3  # perte (pts) sous laquelle un coup correct est « excellent »
+_MISSED_OPPONENT_MIN, _MISSED_REPLY_MIN = 20, 10  # règle de la ligne 🔎 (erreur non punie)
+MOVE_CATEGORIES = ("brilliant", "best", "excellent", "good", "inaccuracy", "mistake", "missed", "blunder")
+# Note d'un axe : icône du coup dont la perte donnerait la précision moyenne de l'axe ;
+# seuils de perte (pts) des catégories de coup, convertis en précision par _accuracy.
+_GRADE_LOSSES = ((1, "best"), (3, "excellent"), (10, "good"), (20, "inaccuracy"), (30, "mistake"))
+AXES = ("opening", "tactics", "strategy", "middlegame", "endgame")
+
+
+def move_counts(plies: list, color: str) -> dict:
+    """Nombre de coups de color par catégorie, chaque coup dans une seule : brillant, sinon
+    manqué (réponse qui perd ≥ 10 pts à une erreur adverse ≥ 20 pts), sinon sa qualité,
+    « correct » coupé en excellent (< 3 pts) et bon."""
+    counts = dict.fromkeys(MOVE_CATEGORIES, 0)
+    for i, p in enumerate(plies):
+        if p.color != color:
+            continue
+        prev = plies[i - 1] if i > 0 else None
+        if is_brilliant(p.fen_before, p.uci, p.win_before, p.loss):
+            category = "brilliant"
+        elif prev is not None and prev.loss >= _MISSED_OPPONENT_MIN and p.loss >= _MISSED_REPLY_MIN:
+            category = "missed"
+        elif p.quality == "correct":
+            category = "excellent" if p.loss < _EXCELLENT_MAX else "good"
+        else:
+            category = p.quality
+        counts[category] += 1
+    return counts
+
+
+def axis_grades(plies: list, color: str) -> dict:
+    """Note de color par axe, en catégorie de coup (best … blunder). Axes : ouverture, milieu
+    et finale (phase du coup) ; tactique (après l'ouverture, le meilleur coup a un motif
+    tactique) et stratégie (après l'ouverture, sans motif). Note = première catégorie dont la
+    précision au seuil de perte (_GRADE_LOSSES) est atteinte par la précision moyenne par coup,
+    sinon « blunder » ; None si l'axe n'a aucun coup."""
+    groups = {axis: [] for axis in AXES}
+    for p in plies:
+        if p.color != color:
+            continue
+        accuracy = _accuracy(_effective_loss(p))
+        groups[p.phase].append(accuracy)
+        if p.phase != "opening":
+            groups["tactics" if p.motifs else "strategy"].append(accuracy)
+    grades = {}
+    for axis, values in groups.items():
+        if not values:
+            grades[axis] = None
+            continue
+        mean = sum(values) / len(values)
+        grades[axis] = next((q for loss, q in _GRADE_LOSSES if mean >= _accuracy(loss)), "blunder")
+    return grades
+
+
 def summarize(analysis: GameAnalysis) -> dict:
     """GameAnalysis → métadonnées scalaires de la fiche `chess_game`."""
     headers = analysis.headers

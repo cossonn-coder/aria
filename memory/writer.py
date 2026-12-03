@@ -212,6 +212,15 @@ def update_chess_game_result(doc_id: str, result: str, outcome: str) -> None:
     col.update(ids=[doc_id], metadatas=[{"result": result, "outcome": outcome}])
 
 
+def update_chess_game_cadence(doc_id: str, cadence: str) -> None:
+    """
+    Corrige la cadence d'une fiche existante (/issue <adversaire> longue, sprint 74).
+    ChromaDB fusionne les métadonnées : seule la clé `cadence` est posée.
+    """
+    col = get_collection(config.mempalace_path)
+    col.update(ids=[doc_id], metadatas=[{"cadence": cadence}])
+
+
 def delete_chess_games(doc_ids: list[str]) -> None:
     """Supprime des fiches de parties (migration sprint 46 : analysées du mauvais camp)."""
     col = get_collection(config.mempalace_path)

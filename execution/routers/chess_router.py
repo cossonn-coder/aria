@@ -40,7 +40,8 @@ from chess_coach.player_model import LABELS, MATE_LABELS, build_profile, game_op
 from chess_coach.render import (ALT_ARROW, CURVE_BEST, CURVE_CORRECT, CURVE_NEUTRAL, TRAP_ARROW, error_arrow,
                                 render_curve, render_position)
 from chess_coach.structure import structure_line
-from chess_coach.summary import nico_wins, story_line, story_plies, summarize, summary_text
+from chess_coach.summary import (AXES, axis_grades, move_counts, nico_wins, story_line, story_plies, summarize,
+                                 summary_text)
 from config import config
 from cognition.cognitive_classifier import MOVE_CITE_RE, POSITION_CITE_RE, _SAN_MOVE_RE
 from cognition.cognitive_context import CHESS_ANALYSIS_MARKER, CognitiveOperation
@@ -748,23 +749,30 @@ def _repertoire_lines(rep, nico_color: str) -> list:
     return lines
 
 
+def _accuracy_lines(summary: dict) -> list:
+    """Ligne 🎯 de précision des deux camps, plus l'alerte ⚠️ si la précision adverse est
+    suspecte (sprint 56). Partagée par le bilan de l'échiquier et la légende Telegram (sprint 73)."""
+    if summary["accuracy"] is None:
+        return []
+    # Sprint 52 : Elo officiel de chaque camp entre parenthèses, quand il est connu.
+    line = f"🎯 Précision : toi {summary['accuracy']:.0f} %" + _elo_suffix(summary["elo_nico"])
+    if summary["accuracy_opponent"] is not None:
+        line += f" · adversaire {summary['accuracy_opponent']:.0f} %" + _elo_suffix(summary["elo_opponent"])
+    lines = [line]
+    # Sprint 56 : précision adverse anormalement haute sur une partie assez longue.
+    acc_opp = summary["accuracy_opponent"]
+    if (acc_opp is not None and summary["opponent_moves"] >= _SUSPECT_MIN_MOVES
+            and acc_opp >= _SUSPECT_MIN_ACCURACY):
+        elo = summary["elo_opponent"]
+        lines.append(f"⚠️ Précision adverse {acc_opp:.0f} % sur {summary['opponent_moves']} coups"
+                     + (f" ({elo} Elo)" if elo is not None else "") + " : à surveiller")
+    return lines
+
+
 def _moves_line(summary: dict, analysis) -> str:
     """Bloc déterministe sous le texte LLM (tronçon 08, sprint 50) : précision, meilleurs
     coups et erreurs des deux camps, coups brillants, meilleur et pire coup, clé des pastilles."""
-    lines = []
-    if summary["accuracy"] is not None:
-        # Sprint 52 : Elo officiel de chaque camp entre parenthèses, quand il est connu.
-        line = f"🎯 Précision : toi {summary['accuracy']:.0f} %" + _elo_suffix(summary["elo_nico"])
-        if summary["accuracy_opponent"] is not None:
-            line += f" · adversaire {summary['accuracy_opponent']:.0f} %" + _elo_suffix(summary["elo_opponent"])
-        lines.append(line)
-        # Sprint 56 : précision adverse anormalement haute sur une partie assez longue.
-        acc_opp = summary["accuracy_opponent"]
-        if (acc_opp is not None and summary["opponent_moves"] >= _SUSPECT_MIN_MOVES
-                and acc_opp >= _SUSPECT_MIN_ACCURACY):
-            elo = summary["elo_opponent"]
-            lines.append(f"⚠️ Précision adverse {acc_opp:.0f} % sur {summary['opponent_moves']} coups"
-                         + (f" ({elo} Elo)" if elo is not None else "") + " : à surveiller")
+    lines = _accuracy_lines(summary)
     lines.append(f"Meilleurs coups : toi {summary['nico_best']}/{summary['nico_moves']}"
                  f" · adversaire {summary['opponent_best']}/{summary['opponent_moves']}")
     lines.append(f"Erreurs : toi {_errors_by_gravity(summary, 'nico')}"
@@ -1078,18 +1086,37 @@ def _fit_entry(entry: str, budget: int) -> str:
     return (head[:ends[-1]] if ends else head).rstrip() + " …"
 
 
-def _curve_caption(title: str, llm_text: str, url: str | None) -> str:
+# Sprint 73 : lignes du bilan chiffré de la légende Telegram, dans l'ordre affiché.
+_COUNT_LINES = (("brilliant", "💥 Brillants"), ("best", "🔵 Meilleurs"), ("excellent", "✳️ Excellents"),
+                ("good", "⚪ Bons"), ("inaccuracy", "🩷 Imprécisions"), ("mistake", "🔴 Erreurs"),
+                ("missed", "❓ Manqués"), ("blunder", "⚫ Gaffes"))
+_AXES_FR = {"opening": "Ouverture", "tactics": "Tactique", "strategy": "Stratégie",
+            "middlegame": "Milieu", "endgame": "Finale"}
+# Icône de la note d'un axe : même pastille que la catégorie de coup (ligne _COUNT_LINES).
+_GRADE_MARK = {key: label.split()[0] for key, label in _COUNT_LINES}
+
+
+def _curve_caption(title: str, url: str | None, summary: dict, analysis) -> str:
     """
-    Légende de la courbe, seule image envoyée (sprint 71) : titre, paragraphe
-    « Bilan » du LLM, puis la ligne du lien vers l'échiquier si `url` est connue.
-    Tient dans _CAPTION_MAX : le Bilan est coupé si besoin, jamais le lien.
+    Légende de la courbe, seule image envoyée (sprint 71). Sprint 73 : que des chiffres,
+    le texte du LLM reste dans l'échiquier. Titre et nombre de coups, précision des deux
+    camps, coups par catégorie « toi · adversaire », notes de Nico par axe (icône de
+    catégorie de coup), puis la ligne du
+    lien vers l'échiquier si `url` est connue.
     """
-    link = f"\n{ANALYSIS_LINK_PREFIX}{url}" if url else ""
-    match = _LEVEL_RE.search(llm_text)
-    bilan = llm_text[match.start():].split("\n\n")[0].strip() if match else ""
-    if bilan:
-        bilan = "\n" + _fit_entry(bilan, _CAPTION_MAX - len(title) - len(link) - 1)
-    return title + bilan + link
+    color = analysis.nico_color
+    opponent = "black" if color == "white" else "white"
+    nico, opp = move_counts(analysis.plies, color), move_counts(analysis.plies, opponent)
+    lines = [f"{title} — {analysis.plies[-1].move_number} coups"] + _accuracy_lines(summary)
+    lines.append("toi · adversaire")
+    lines += [f"{label} {nico[key]} · {opp[key]}" for key, label in _COUNT_LINES]
+    grades = axis_grades(analysis.plies, color)
+    marks = {axis: _GRADE_MARK[grades[axis]] if grades[axis] else "—" for axis in AXES}
+    lines.append(" · ".join(f"{_AXES_FR[axis]} {marks[axis]}" for axis in AXES[:3]))
+    lines.append(" · ".join(f"{_AXES_FR[axis]} {marks[axis]}" for axis in AXES[3:]))
+    if url:
+        lines.append(f"{ANALYSIS_LINK_PREFIX}{url}")
+    return "\n".join(lines)
 
 
 def _split_entries(text: str, images: list) -> tuple:
@@ -1618,10 +1645,10 @@ class ChessExecutionRouter(BaseRouter):
                 log.exception("chess_minis_write ERROR hash=%s", game_hash)
         durations["miniatures"] = time.monotonic() - start
         log.info("chess_timing %s", " ".join(f"{k}={v:.1f}s" for k, v in durations.items()))
-        # Telegram ne reçoit que la courbe : titre, Bilan et lien vers l'échiquier en légende.
+        # Telegram ne reçoit que la courbe : titre, bilan chiffré et lien vers l'échiquier en légende.
         url = (f"https://t.me/{config.bot_username}?startapp={game_hash}"
                if written and config.bot_username else None)
-        caption = _curve_caption(title, rest, url)
+        caption = _curve_caption(title, url, summary, analysis)
         return {"text": "", "images": [{"path": str(curve_path), "caption": caption}]}
 
     def _build_enriched(self, analysis, message: str, anchor: str, summary: dict,

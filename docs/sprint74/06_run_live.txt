@@ -1,0 +1,23 @@
+Sprint 74 — run live « pire » (Nico)
+
+Avant : sudo systemctl restart aria.service
+Pendant : sudo journalctl -u aria -f -o cat
+
+Messages à envoyer, un par un, dans Telegram :
+
+/ouvertures pire
+/precision pire
+/precision finale pire
+/precision tactique pire
+/parties pire
+/parties pire dutch
+
+Critères de succès :
+1. /ouvertures pire → 3 blocs 📉 (% de victoires, précision vs ta moyenne, écart vs adversaires),
+   5 lignes au plus chacun, la pire en bas, aucune ouverture de moins de 5 parties.
+2. /precision pire → 10 lignes au plus, préfixées de leur axe, écart le plus négatif en bas ;
+   ni tactique ni « Générale ». Réponse en ~20 s.
+3. /precision finale pire et /precision tactique pire → l'axe trié du pire au meilleur (pire en bas).
+4. /parties pire → 10 parties cliquables, la moins précise en bas ; /parties pire dutch → seulement
+   des Dutch Defense.
+5. journalctl : « meta_command name=… » à chaque appel, aucune Traceback.
