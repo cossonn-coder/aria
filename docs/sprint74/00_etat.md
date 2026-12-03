@@ -56,7 +56,25 @@ le sprint 73 n'est pas clos (run live ⏳), son merge dans `main` précède ou a
   Tactique : liste Lichess exhaustive, thèmes non détectés affichés « non suivi ».
   Sprint 75 : extension du tagueur, motifs adverses, regroupement d'ouvertures.
 
+- 2026-12-03 (Nico, après le run live 04) : run live 04 ✅ (5 critères, aucune Traceback).
+  Nouvelle demande : option « pire » sur `/ouvertures`, `/parties`, `/precision` (voir ses plus
+  grandes faiblesses), **à faire maintenant en tronçon 05 du sprint 74** (avant clôture). Pour
+  `/ouvertures pire` : « les 3 » critères (% de victoires, précision vs ta moyenne, écart vs adv.).
+
+- 2026-12-03 (Nico, lot 5) : `/ouvertures pire` = 3 sections de 5 (% de victoires, précision vs
+  ta moyenne, écart vs adv.), ouvertures ≥ 5 parties, pire en bas de chaque bloc. `/precision pire`
+  sans axe = 10 lignes à l'écart vs adv. le plus négatif, tous axes (ouvertures, phases,
+  structures, thèmes de finale), ≥ 5 ; avec axe = cet axe trié du pire au meilleur ; tactique triée
+  par % trouvée. `/parties pire` = 10 parties les moins précises, période par défaut « tout », liens.
+
+- 2026-12-03 (Nico) : `/parties pire <ouverture>` doit marcher (« /parties pire dutch ») ; ensuite
+  clôture. Proposition Claude retenue : `/ouvertures pire <nom>` = `/parties pire <nom>`.
+  Kickoff 05 figé sur cet accord.
+
 ## Questions ouvertes
+
+Aucune.
+
 
 Aucune (lots 1 à 4 tranchés le 2026-12-03).
 
@@ -67,7 +85,9 @@ Aucune (lots 1 à 4 tranchés le 2026-12-03).
 | 01 | Module de calcul `chess_coach/player_stats.py` | `01_calculs.md` | ✅ |
 | 02 | `/ouvertures` avec précision + cadence longue via `/issue` | `02_ouvertures_cadence.md` | ✅ |
 | 03 | Commande `/precision` + section `CLAUDE.md` | `03_precision.md` | ✅ |
-| 04 | Run live (Nico) | `04_run_live.txt` | ⏳ |
+| 04 | Run live (Nico) | `04_run_live.txt` | ✅ 2026-12-03 |
+| 05 | Option « pire » (`/ouvertures`, `/parties`, `/precision`) | `05_pire.md` | ⏳ |
+| 06 | Run live « pire » (Nico) | `06_run_live.txt` | ⏳ |
 
 ## Dettes
 
@@ -82,6 +102,12 @@ Ouvertes par le sprint (sprint 75, liste non exhaustive selon Nico) :
 - 74-4 Sous-catégories de stratégie (espace, structure de pions, pièces actives, attaque, défense) :
   aucune définition dans ARIA.
 - 74-5 Pair simulé par Maia (précision attendue à l'Elo de Nico) : écarté pour ce sprint.
+- 74-7 Découpe des longs messages Telegram en plein mot (`/ouvertures` : « 0,43 e » / « rreur »).
+- 74-8 Effectifs différents entre `/ouvertures` (issue connue) et `/precision ouverture` (toutes
+  fiches) : von Hennig 23 vs 24, Göring 92 vs 93 (run live 04).
+- 74-9 `/ouvertures <filtre>` : « vs ta moyenne » calculé sur les seules fiches filtrées
+  (« +0,0 » avec une seule ouverture).
+- 74-10 `/precision tactique` : colonne « adv. — » sur toutes les lignes ; casse « mat du couloir ».
 - 74-6 `level._cadence` (rang de précision du coach) garde ses propres seuils, sans « longue ».
 
 ## Démonstration (2026-12-03, Nico demande si les parties d'ARIA suffisent)
@@ -114,4 +140,5 @@ Tronçon 03 fait : `/precision` (`parse_precision_args`, `precision_text` dans
 (table d'ouvertures chargée au premier appel), structure 4,3 s, finale 1,7 s, phase 1,3 s,
 tactique 0,4 s. L'axe ouverture compte aussi les fiches à issue inconnue (l'axe finale les ignore,
 comme `endgame_stats`). Section « Statistiques d'échecs » ajoutée à `CLAUDE.md`.
-Suite : run live (04), joué par Nico.
+Run live 04 ✅ (2026-12-03). Kickoff 05 « pire » figé : lancer `/sprint-auto sprint 74`
+(tronçon 05), puis run live 06 par Nico, puis clôture (sprints 73 et 74, accord de Nico).
