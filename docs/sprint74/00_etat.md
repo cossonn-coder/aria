@@ -64,7 +64,7 @@ Aucune (lots 1 à 4 tranchés le 2026-12-03).
 
 | # | Tronçon | Kickoff | État |
 |---|---|---|---|
-| 01 | Module de calcul `chess_coach/player_stats.py` | `01_calculs.md` | ⏳ |
+| 01 | Module de calcul `chess_coach/player_stats.py` | `01_calculs.md` | ✅ |
 | 02 | `/ouvertures` avec précision + cadence longue via `/issue` | `02_ouvertures_cadence.md` | ⏳ |
 | 03 | Commande `/precision` + section `CLAUDE.md` | `03_precision.md` | ⏳ |
 | 04 | Run live (Nico) | `04_run_live.txt` | ⏳ |
@@ -97,5 +97,11 @@ seuils de situation 65/35, thème = matériel avant chaque coup de finale) :
 
 ## §REPRISE
 
-Lire `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳. Conception figée : lancer
-`/sprint-auto sprint 74`. Le run live (04) est joué par Nico.
+Tronçon 01 fait : `chess_coach/player_stats.py` (API : `opening_stats`, `phase_stats`,
+`structure_stats`, `tactic_stats`, `endgame_stats`, `grade` ; valeurs = `Mean(value, n)`,
+côtés `"you"` / `"peers"`). Contrôle lecture seule sur le palace [728 fiches] : finale générale
+90,2 % Nico [5 083 coups], structure ouverte 10 558 coups de Nico, conformes à la démonstration.
+Calcul de tous les blocs ≈ 14 s [une mesure, table d'ouvertures chargée au premier appel],
+surtout le rejeu des parties : à garder en tête pour l'affichage (02, 03).
+Suite : lire `CLAUDE.md`, ce fichier, puis le kickoff du premier tronçon ⏳ (02). Le run live
+(04) est joué par Nico.
