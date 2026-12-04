@@ -58,3 +58,5 @@ Candidats non retenus pour ce sprint : tagueur tactique (74-1, 74-2), regroupeme
 ## §REPRISE
 
 Lire `CLAUDE.md`, ce fichier, `audit_precision.md`. Prochaine étape : `/sprint-auto sprint 75` (tronçon 01).
+
+2026-12-04 : premier `/sprint-auto sprint 75` arrêté en préconditions, aucun tronçon commencé, aucun code touché. Baseline rouge (39 échecs, 654 verts) attribuée à `/tmp` (tmpfs) plein à 100 %. Après redémarrage de la VM (`/tmp` sur disque) : `./venv/bin/pytest tests/ -q` doit être vert, puis relancer `/sprint-auto sprint 75`.
