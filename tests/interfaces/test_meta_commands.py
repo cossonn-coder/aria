@@ -99,9 +99,9 @@ def test_openings_text_format_order_and_unknown_line():
     # Sprint 74 : seconde ligne de précision ; moyenne toutes ouvertures (8 × 80 + 89) / 9 = 81.
     assert meta_commands.openings_text(games).splitlines() == [
         "Dutch Defense (noirs) : 0 V, 1 N, 0 D — 0 % [1 partie]",
-        "  🎯 89,0 % (+8,0 vs ta moyenne) · 0,00 erreur et 0,0 coups de théorie par partie · ✳️",
+        "  🎯 89,0 % (+8,0 vs ta moyenne) · 0,00 erreur et 0,0 coups de théorie par partie · 🔵",
         "Göring Gambit (blancs) : 5 V, 0 N, 3 D — 62 % [8 parties]",
-        "  🎯 80,0 % (−1,0 vs ta moyenne) · 0,00 erreur et 0,0 coups de théorie par partie · ⚪",
+        "  🎯 80,0 % (−1,0 vs ta moyenne) · 0,00 erreur et 0,0 coups de théorie par partie · ✳️",
         "Issue inconnue, non comptée : 1 fiche(s)",
     ]
     assert meta_commands.openings_text([]) == meta_commands.NO_OPENINGS
@@ -413,8 +413,8 @@ def test_precision_opening_axis_gap_sort_and_mask():
     games += [_precision_game(group="Göring Gambit", color="white", accuracy=90.0, opponent=None) for _ in range(5)]
     games += [_precision_game(group="Philidor Defense", accuracy=70.0)]
     assert meta_commands.precision_text(games).splitlines() == [
-        "Göring Gambit (blancs) : 🎯 90,0 % [5 parties] · adv. 100,0 % · écart −10,0 · ✳️",
-        "Dutch Defense (noirs) : 🎯 80,0 % [5 parties] · adv. 82,5 % · écart −2,5 · ⚪",
+        "Göring Gambit (blancs) : 🎯 90,0 % [5 parties] · adv. 100,0 % · écart −10,0 · 🔵",
+        "Dutch Defense (noirs) : 🎯 80,0 % [5 parties] · adv. 82,5 % · écart −2,5 · ✳️",
         "1 ligne masquée (moins de 5)",
     ]
     assert meta_commands.precision_text(games, color="white", query="goring").startswith("Göring Gambit (blancs)")

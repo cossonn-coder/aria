@@ -200,25 +200,28 @@ def test_games_stats_section_keeps_openings_with_three_games():
 
 def test_move_counts_and_axis_stars(monkeypatch):
     """Sprint 73 : une catégorie par coup (correct coupé en excellent / bon, manqué = réponse
-    ≥ 10 pts à une erreur adverse ≥ 20 pts) ; une note par axe en catégorie de coup."""
+    ≥ 5 pts à une erreur adverse ≥ 10 pts, seuils du sprint 75) ; une note par axe en
+    catégorie de coup."""
     monkeypatch.setattr(summary_mod, "is_brilliant", lambda *a: False)
+    # Positions factices : pas de théorie (couverte par le test de calibrage).
+    monkeypatch.setattr(summary_mod, "_book_plies", lambda plies: 0)
     plies = [
-        _ply(0, 1, "white", "e4", "e2e4", "correct", 2.0, 50.0, None),
+        _ply(0, 1, "white", "e4", "e2e4", "correct", 1.0, 50.0, None),
         _ply(1, 1, "black", "f5", "f7f5", "mistake", 25.0, 50.0, None),
         _ply(2, 2, "white", "a3", "a2a3", "inaccuracy", 12.0, 75.0, None),
-        _ply(3, 2, "black", "g6", "g7g6", "correct", 5.0, 37.0, None),
+        _ply(3, 2, "black", "g6", "g7g6", "correct", 4.0, 37.0, None),
         _ply(4, 11, "white", "Nf3", "g1f3", "best", 0.0, 40.0, None),
-        _ply(5, 11, "black", "Nf6", "g8f6", "correct", 6.0, 60.0, None),
+        _ply(5, 11, "black", "Nf6", "g8f6", "correct", 3.0, 60.0, None),
     ]
     plies[4].phase = "middlegame"
     plies[4].motifs = ["fork"]
 
     assert move_counts(plies, "white") == {
-        "brilliant": 0, "best": 1, "excellent": 1, "good": 0, "inaccuracy": 0,
+        "book": 0, "brilliant": 0, "best": 1, "excellent": 1, "good": 0, "inaccuracy": 0,
         "mistake": 0, "missed": 1, "blunder": 0}
     assert move_counts(plies, "black") == {
-        "brilliant": 0, "best": 0, "excellent": 0, "good": 2, "inaccuracy": 0,
+        "book": 0, "brilliant": 0, "best": 0, "excellent": 0, "good": 2, "inaccuracy": 0,
         "mistake": 1, "missed": 0, "blunder": 0}
-    # Ouverture : pertes 2 et 12 → précision moyenne ≈ 75 % → bon ; Nf3 meilleur, motif tactique.
+    # Ouverture : pertes 1 et 12 → précision moyenne ≈ 55 % → bon ; Nf3 meilleur, motif tactique.
     assert axis_grades(plies, "white") == {"opening": "good", "tactics": "best", "strategy": None,
                                            "middlegame": "best", "endgame": None}

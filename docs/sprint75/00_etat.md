@@ -1,6 +1,6 @@
 # Sprint 75 — calibrage de la précision sur chess.com
 
-**Phase** : conception figée (2026-12-04), prête pour `/sprint-auto sprint 75`.
+**Phase** : implémentation, tronçon 01 fait (2026-12-04).
 **Branche** : `feat/sprint75-calibrage-precision`.
 **Docs** : `calibrage_precision.md` (mesures sur la partie du 2026-12-04), `audit_precision.md` (code touché).
 
@@ -21,7 +21,7 @@
 
 | # | Kickoff | Contenu | État |
 |---|---|---|---|
-| 01 | `01_formule_seuils.md` | c, moyenne pondérée seule, seuils 5/10/20, catégorie théorie, `_GRADE_LOSSES`, test de calibrage (fixture `partie_calibrage_plies.json`) | ⏳ |
+| 01 | `01_formule_seuils.md` | c, moyenne pondérée seule, seuils 5/10/20, catégorie théorie, `_GRADE_LOSSES`, test de calibrage (fixture `partie_calibrage_plies.json`) | ✅ |
 | 02 | `02_recalcul_fiches.md` | `update_chess_game_scores` (writer) + `scripts/recalc_chess_scores.py` idempotent | ⏳ |
 | 03 | `03_run_live.txt` | Nico : recalcul (service arrêté), nouvelle partie, `/precision`, `/ouvertures` | ⏳ |
 
@@ -57,6 +57,8 @@ Candidats non retenus pour ce sprint : tagueur tactique (74-1, 74-2), regroupeme
 
 ## §REPRISE
 
-Lire `CLAUDE.md`, ce fichier, `audit_precision.md`. Prochaine étape : `/sprint-auto sprint 75` (tronçon 01).
+Lire `CLAUDE.md`, ce fichier, `audit_precision.md`. Prochaine étape : tronçon 02 (`02_recalcul_fiches.md`).
 
 2026-12-04 : premier `/sprint-auto sprint 75` arrêté en préconditions, aucun tronçon commencé, aucun code touché. Baseline rouge (39 échecs, 654 verts) attribuée à `/tmp` (tmpfs) plein à 100 %. Après redémarrage de la VM (`/tmp` sur disque) : `./venv/bin/pytest tests/ -q` doit être vert, puis relancer `/sprint-auto sprint 75`.
+
+2026-12-04 : tronçon 01 fait (pytest : 694 verts). Sur la partie de calibrage : précision 65,8 / 63,8. Écart au kickoff : la règle de la table d'ouvertures donne 3 coups de théorie blancs mais **2 noirs** (3...a6 hors table ; chess.com en compte 3). Règle gardée, test aligné sur 3 / 2. Tests du router et de `_summary` : `_book_plies` neutralisé (positions factices non rejouables).
