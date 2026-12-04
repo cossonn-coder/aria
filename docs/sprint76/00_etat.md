@@ -31,6 +31,7 @@ Dette fermée par le sprint (si le run live confirme) : 75-4.
 Tronçon 01 fait (`chess_coach/summary.py` : moyenne arithmétique, c = 0,20, `import statistics` retiré ;
 test renommé `test_accuracy_arithmetic_and_worst_move` ; `tests/execution/test_chess_router.py` : précision figée 7 % → 0 %).
 Reste : run live par Nico (`02_run_live.txt`).
+Hors kickoff, validé en live le 2026-12-04 : échiquier en plein écran sur Telegram Desktop (disposition PC), fiche conservée au rechargement (commits `e9690d4`, `28844db`).
 
 ## Sujet proposé
 
