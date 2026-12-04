@@ -169,12 +169,12 @@ techniques se lisent via `git log <tag>~..<tag>` ou `git log
 <tag_précédent>..<tag>`.
 
 ## Backlog en cours
-Sprints 73 et 74 clos (tags `sprint-73`, `sprint-74`) : légende Telegram chiffrée (précision des
-deux camps, catégories, notes par axe) ; statistiques joueur `/precision`, précision dans
-`/ouvertures`, option `pire`, cadence longue via `/issue`. Sprint 70 : dette 70-1 (ligne ❗).
-Sprint 63 : live `docs/sprint63/02_run_live.txt` à jouer à la prochaine partie neuve. Sprint 60
-(lecture d'échiquier en image) suspendu : dettes dans `docs/sprint60/00_etat.md`.
-Prochain : **sprint 75**, sujet à choisir, candidats et dettes 74-x dans `docs/sprint75/00_etat.md`.
+Sprint 75 clos (tag `sprint-75`) : formule de précision plus raide (c = 0,12), catégorie 📖 Théorie,
+recalcul des fiches par `scripts/recalc_chess_scores.py` (idempotent, service arrêté). Calibrage non
+atteint : écart ≈ 10 pts par partie [n=11 parties], `docs/sprint75/mesures_chesscom.md`.
+Sprints 73-74 : légende chiffrée, `/precision`, `/ouvertures`, `pire`, `/issue`. Sprint 70 : dette 70-1.
+Sprint 63 : live `docs/sprint63/02_run_live.txt` à jouer. Sprint 60 suspendu : `docs/sprint60/00_etat.md`.
+Prochain : **sprint 76**, forme de la formule de précision, dettes dans `docs/sprint76/00_etat.md`.
 État vivant du sprint : `docs/sprintN/00_etat.md` (dès qu'il existe),
 sinon le dernier kickoff. Tableau des dettes : dernier kickoff en date.
 

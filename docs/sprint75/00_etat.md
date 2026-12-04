@@ -1,6 +1,6 @@
 # Sprint 75 — calibrage de la précision sur chess.com
 
-**Phase** : implémentation, tronçons 01 et 02 faits (2026-12-04).
+**Phase** : clos le 2026-12-04 (tag `sprint-75`). Objectif mécanique atteint, calibrage non atteint : suite au sprint 76.
 **Branche** : `feat/sprint75-calibrage-precision`.
 **Docs** : `calibrage_precision.md` (mesures sur la partie du 2026-12-04), `audit_precision.md` (code touché).
 
@@ -23,7 +23,7 @@
 |---|---|---|---|
 | 01 | `01_formule_seuils.md` | c, moyenne pondérée seule, seuils 5/10/20, catégorie théorie, `_GRADE_LOSSES`, test de calibrage (fixture `partie_calibrage_plies.json`) | ✅ |
 | 02 | `02_recalcul_fiches.md` | `update_chess_game_scores` (writer) + `scripts/recalc_chess_scores.py` idempotent | ✅ |
-| 03 | `03_run_live.txt` | Nico : recalcul (service arrêté), nouvelle partie, `/precision`, `/ouvertures` | ⏳ |
+| 03 | `03_run_live.txt` | Nico : recalcul (service arrêté), nouvelle partie, `/precision`, `/ouvertures` | ✅ |
 
 ## Dettes ouvertes par le sprint 75
 
@@ -32,7 +32,9 @@
 | 75-1 | Seuils voisins | ❗ 10, tournants 20, pire coup 10, flèches 10 calibrés sur l'ancien barème | Réévaluer après calibrage |
 | 75-2 | Texte indexé des fiches | Le document des anciennes fiches cite les anciens compteurs | Ré-embedding si gênant |
 | 75-3 | Théorie sur anciennes fiches | `fen_before` non stocké : pas de catégorie théorie rétroactive | Rejeu depuis les uci si besoin |
-| 75-4 | Coefficient c | Provisoire, 0,12 [n=1 partie] | Ajuster après 5 à 10 parties, relancer le script |
+| 75-4 | Forme de la formule | c = 0,12 [réglé sur n=1 partie] : biais −6 pts, écart absolu ≈ 10 pts [n=11 parties] quel que soit c ; erreur liée à la longueur de partie (`mesures_chesscom.md`) | Sprint 76 : forme de la pondération, puis relance du script |
+| 75-5 | Formats de date | Fiches en `2026.10.19` et `2026-10-19` mélangés | Normaliser à l'écriture + migration |
+| 75-6 | Arrêt du service | `systemctl stop` pendant une analyse : SIGKILL après délai, partie en cours perdue (09:50) | Arrêt propre ou avertissement |
 
 ## Contexte hérité
 
@@ -55,12 +57,13 @@
 
 Candidats non retenus pour ce sprint : tagueur tactique (74-1, 74-2), regroupement d'ouvertures (74-3), stratégie (74-4), texte du coach.
 
+## Run live (2026-12-04)
+
+- Recalcul : 743 fiches, « Conforme ». Sauvegarde `~/.mempalace/palace.pre-sprint75-20261204-095402`.
+- Partie admiralsohayle : ligne 📖 Théorie 3 · 3 ✅ ; précision 46 / 54 contre 63,1 / 67,1 sur chess.com ❌.
+- `/precision`, `/ouvertures` : sans erreur, valeurs plus basses, notes variées ✅. Logs propres.
+- Comparaison sur 11 parties : `mesures_chesscom.md` → dette 75-4, sujet du sprint 76.
+
 ## §REPRISE
 
-Lire `CLAUDE.md`, ce fichier, `audit_precision.md`. Prochaine étape : tronçon 03 (`03_run_live.txt`, Nico).
-
-2026-12-04 : premier `/sprint-auto sprint 75` arrêté en préconditions, aucun tronçon commencé, aucun code touché. Baseline rouge (39 échecs, 654 verts) attribuée à `/tmp` (tmpfs) plein à 100 %. Après redémarrage de la VM (`/tmp` sur disque) : `./venv/bin/pytest tests/ -q` doit être vert, puis relancer `/sprint-auto sprint 75`.
-
-2026-12-04 : tronçon 01 fait (pytest : 694 verts). Sur la partie de calibrage : précision 65,8 / 63,8. Écart au kickoff : la règle de la table d'ouvertures donne 3 coups de théorie blancs mais **2 noirs** (3...a6 hors table ; chess.com en compte 3). Règle gardée, test aligné sur 3 / 2. Tests du router et de `_summary` : `_book_plies` neutralisé (positions factices non rejouables).
-
-2026-12-04 : tronçon 02 fait. `update_chess_game_scores` (writer, liste fermée de clés, `ValueError` sinon) et `scripts/recalc_chess_scores.py` (essai à blanc par défaut, `--apply` service arrêté, sauvegarde `.pre-sprint75-*`, relecture de contrôle). Seul refactor : `_scores(plies, color)` extrait de `summarize`. ChromaDB 1.5.5 : un `None` en `update` retire la clé, ce qui équivaut à une fiche écrite avec `None` (clé absente). Essai à blanc sur le palace prod : 742 fiches lues, 0 sans coups, 742 à modifier (attendu : la formule change toutes les précisions). Le recalcul part des pertes arrondies à 0,1 de `plies_json` : une fiche neuve peut différer de 0,1 pt de son recalcul.
+Sprint clos. Suite : `/conception sprint 76`, kickoff `docs/sprint76/00_etat.md`.
