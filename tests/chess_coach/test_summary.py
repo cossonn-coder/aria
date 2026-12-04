@@ -85,7 +85,7 @@ def test_position_setup_keeps_header_opening_without_detection():
     assert s["opening"] == "Dutch-Defense" and s["opening_group"] is None and s["eco"] == ""
 
 
-def test_accuracy_lichess_and_worst_move(no_detection):
+def test_accuracy_arithmetic_and_worst_move(no_detection):
     # Nico (blancs) : 9 coups propres (perte 2) et une gaffe de 80 pts au coup 9.
     plies = []
     for i in range(20):
@@ -98,10 +98,9 @@ def test_accuracy_lichess_and_worst_move(no_detection):
 
     s = summarize(analysis)
 
-    arithmetic = sum(min(100, 103.1668 * 2.718281828 ** (-0.04354 * p.loss) - 3.1669)
-                     for p in plies if p.color == "white") / 10
-    # La gaffe pèse bien plus que dans la moyenne arithmétique (≈ 88 %).
-    assert s["accuracy"] < arithmetic - 15
+    # Sprint 76 : précision = moyenne arithmétique des précisions par coup de Nico.
+    white = [summary_mod._move_accuracy(summary_mod._effective_loss(p)) for p in plies if p.color == "white"]
+    assert s["accuracy"] == round(sum(white) / len(white), 1)
     assert s["worst_move"] == "9.Bb2"
     assert (s["worst_win_before"], s["worst_win_after"]) == (90.0, 10.0)
     assert s["best_move"] is None and s["best_move_p"] is None

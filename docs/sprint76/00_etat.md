@@ -21,14 +21,16 @@ Moyenne arithmétique des précisions par coup, c = 0,20 : écart absolu moyen 3
 
 | # | Kickoff | Contenu | État |
 |---|---|---|---|
-| 01 | `01_moyenne_arithmetique.md` | `_game_accuracy` arithmétique, c = 0,20, test nominal | ⏳ |
+| 01 | `01_moyenne_arithmetique.md` | `_game_accuracy` arithmétique, c = 0,20, test nominal | ✅ |
 | 02 | `02_run_live.txt` | Nico : recalcul des fiches, nouvelle partie vs chess.com, `/precision`, `/ouvertures` | ⏳ |
 
 Dette fermée par le sprint (si le run live confirme) : 75-4.
 
 ## §REPRISE
 
-Conception figée. Exécution : `/sprint-auto sprint 76` (tronçon 01), puis run live par Nico (`02_run_live.txt`).
+Tronçon 01 fait (`chess_coach/summary.py` : moyenne arithmétique, c = 0,20, `import statistics` retiré ;
+test renommé `test_accuracy_arithmetic_and_worst_move` ; `tests/execution/test_chess_router.py` : précision figée 7 % → 0 %).
+Reste : run live par Nico (`02_run_live.txt`).
 
 ## Sujet proposé
 
