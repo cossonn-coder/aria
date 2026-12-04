@@ -1,0 +1,27 @@
+Sprint 75 — run live (Nico)
+
+1. Recalcul des fiches
+   Essai à blanc (lecture seule) :
+     cd ~/Nextcloud/projects/aria && ./venv/bin/python scripts/recalc_chess_scores.py
+   Vérifier le nombre de fiches à modifier et des précisions nouvelles en baisse et plausibles (40-80).
+   Ligne de la partie du 2026-12-04 contre Udders8 : nouvelle précision ≈ 66 (chess.com 64,1).
+   Puis, service arrêté :
+     sudo systemctl stop aria.service
+     ./venv/bin/python scripts/recalc_chess_scores.py --apply
+     sudo systemctl start aria.service
+   Attendu : « Conforme », chemin de sauvegarde affiché.
+
+2. Nouvelle partie (la partie du 2026-12-04 est déjà en mémoire : la renvoyer donne « déjà envoyée »).
+   Envoyer sur Telegram le PGN de la prochaine partie jouée, comme d'habitude.
+   Attendu dans la légende :
+   - une ligne « 📖 Théorie N · M » (N, M ≥ 1 si l'ouverture est connue) ;
+   - une précision des deux camps à quelques points du bilan chess.com de la même partie.
+   Envoyer la capture du bilan chess.com à Claude Code pour la comparaison.
+
+3. Statistiques : /precision puis /ouvertures.
+   Attendu : pas d'erreur, valeurs plus basses qu'avant, notes d'axes variées (pas toutes 🩷).
+
+4. Logs : sudo journalctl -u aria -f -o cat
+   Attendu : aucune trace d'erreur pendant 2 et 3.
+
+5. Calibrage continu : à chaque nouvelle partie, envoyer le PGN à ARIA et la capture du bilan chess.com à Claude Code.
