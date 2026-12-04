@@ -263,6 +263,7 @@ let lastMini = null;
 const NICO_NAME = "Nico";
 // Clé localStorage de la partie conservée au rechargement de la page.
 const STORAGE_KEY = "aria-board";
+const PENDING_KEY = "aria-board-pending";
 // Écran sans survol (téléphone, sprint 41) : le tap remplace le survol (mini échiquier, réponses).
 const TOUCH = matchMedia("(hover: none)").matches;
 
@@ -1604,13 +1605,6 @@ if (telegram?.initData) {
   telegram.ready();
   telegram.expand();
   telegram.disableVerticalSwipes();
-  // Telegram sur ordinateur ouvre la Mini App dans une fenêtre étroite (< 700 px) qui
-  // déclenche la disposition téléphone : en plein écran, la disposition PC s'affiche.
-  // Plein écran introduit par la version 8.0 de l'API Mini App (appel refusé avant).
-  const desktop = ["tdesktop", "macos", "web", "weba", "webk", "unigram"];
-  if (desktop.includes(telegram.platform) && telegram.isVersionAtLeast("8.0")) {
-    telegram.requestFullscreen();
-  }
 }
 
 // Seuil 2e chance (sprint 66) : rétabli avant toute ouverture, fiche Telegram comprise
@@ -1619,8 +1613,24 @@ const threshold = JSON.parse(localStorage.getItem(STORAGE_KEY))?.threshold;
 if (threshold) $("threshold").value = threshold;
 $("threshold-value").textContent = $("threshold").value;
 renderMinis();
+// Fiche en attente : laissée par la page d'avant le plein écran (ci-dessous), consommée ici,
+// valable 10 s (au-delà, ce n'est plus le rechargement du plein écran).
+const pending = JSON.parse(localStorage.getItem(PENDING_KEY));
+localStorage.removeItem(PENDING_KEY);
+const pendingId = pending && Date.now() - pending.at < 10000 ? pending.id : null;
 const storedId = telegram?.initDataUnsafe?.start_param
-  || new URLSearchParams(location.search).get("tgWebAppStartParam");
+  || new URLSearchParams(location.search).get("tgWebAppStartParam") || pendingId;
+// Telegram sur ordinateur ouvre la Mini App dans une fenêtre étroite (< 700 px) qui
+// déclenche la disposition téléphone : en plein écran, la disposition PC s'affiche.
+// Plein écran introduit par la version 8.0 de l'API Mini App (appel refusé avant).
+// Run live sprint 76 : Telegram Desktop recharge la page au passage en plein écran, sans
+// start_param ; la fiche est donc mise de côté pour la page rechargée.
+const DESKTOP = ["tdesktop", "macos", "web", "weba", "webk", "unigram"];
+if (telegram?.initData && DESKTOP.includes(telegram.platform)
+    && telegram.isVersionAtLeast("8.0") && !telegram.isFullscreen) {
+  if (storedId) localStorage.setItem(PENDING_KEY, JSON.stringify({ id: storedId, at: Date.now() }));
+  telegram.requestFullscreen();
+}
 if (storedId) openStored(storedId);
 else restoreState();
 poll();
