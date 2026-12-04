@@ -192,6 +192,31 @@ def update_chess_game_accuracy(doc_id: str, accuracy: float) -> None:
     col.update(ids=[doc_id], metadatas=[{"accuracy": accuracy}])
 
 
+# Clés recalculables d'une fiche `chess_game` (sprint 75) : liste fermée, une autre clé
+# (wing, room, type…) est refusée (règle 1).
+_CHESS_SCORE_KEYS = frozenset({
+    "plies_json", "accuracy", "accuracy_opponent",
+    "accuracy_opening", "accuracy_middlegame", "accuracy_endgame",
+    "first_error_nico", "first_error_opponent",
+    *(f"{side}_{q}" for side in ("nico", "opponent")
+      for q in ("best", "correct", "inaccuracy", "mistake", "blunder")),
+})
+
+
+def update_chess_game_scores(doc_id: str, scores: dict) -> None:
+    """
+    Pose les métriques recalculées d'une fiche (scripts/recalc_chess_scores.py, sprint 75).
+    ChromaDB fusionne les métadonnées : le reste de la fiche est intact, sans ré-embedding.
+    Une valeur None retire la clé, ce qui équivaut à la lecture d'une fiche écrite avec None
+    (ChromaDB ne stocke pas les None : la clé est absente).
+    """
+    unknown = set(scores) - _CHESS_SCORE_KEYS
+    if unknown:
+        raise ValueError(f"update_chess_game_scores: clés non autorisées {sorted(unknown)}")
+    col = get_collection(config.mempalace_path)
+    col.update(ids=[doc_id], metadatas=[scores])
+
+
 def update_chess_game_minis(doc_id: str, minis_json: str, report_text: str) -> None:
     """
     Pose les miniatures rejouables (sprint 66) et le texte complet de l'analyse

@@ -74,7 +74,8 @@ _CRITICAL_BUDGET = 4
 _GAIN_MIN = 5
 # Un coup est une habitude de répertoire dès 2 parties précédentes avec les mêmes coups.
 _KNOWN_MOVE_GAMES = 2
-# Coup habituel signalé ❗ dès cette perte (pts, seuil d'imprécision de _quality) ; sprint 69.
+# Coup habituel signalé ❗ dès cette perte (pts) ; sprint 69. Ancien seuil d'imprécision de
+# _quality, gardé à 10 quand _quality est passé à 5 (sprint 75, dette 75-1).
 _BAD_HABIT_LOSS = 10
 # Coup de sortie du répertoire raté dès cette perte (pts), s'il n'est pas le meilleur ; sprint 70.
 _EXIT_MISS_LOSS = 5
@@ -312,11 +313,11 @@ def _tags(board: chess.Board, move: chess.Move) -> list:
 def _quality(played_uci: str, best_uci: str, loss: float) -> str:
     if played_uci == best_uci:
         return "best"
-    if loss >= 30:
-        return "blunder"
     if loss >= 20:
-        return "mistake"
+        return "blunder"
     if loss >= 10:
+        return "mistake"
+    if loss >= 5:
         return "inaccuracy"
     return "correct"
 

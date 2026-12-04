@@ -15,12 +15,14 @@ import json
 import math
 import statistics
 
+import chess
+
 from chess_coach.analysis import GameAnalysis
 from chess_coach.clock import long_thinks, long_thinks_text, move_times
 from chess_coach.conversion import ideas_text, repeated_ideas, winning_period
 from chess_coach.explosive import is_brilliant
 from chess_coach.level import performance
-from chess_coach.openings import detect_opening, opening_group
+from chess_coach.openings import _table, detect_opening, opening_group
 from chess_coach.player_model import opening_stats
 
 _OPENING_PLIES = 12
@@ -60,26 +62,33 @@ def _outcome(result: str, nico_color: str) -> str:
     return "unknown"
 
 
+# Pente de l'exponentielle des précisions par coup (Lichess : 0,04354). Calibrée sur le bilan
+# chess.com (sprint 75), provisoire [n=1 partie] : ajustée au fil des parties de calibrage,
+# voir docs/sprint75/calibrage_precision.md (dette 75-4).
+_ACCURACY_SLOPE = 0.12
+
+
 def _accuracy(loss: float) -> float:
-    """Précision d'un coup (formule Lichess), bornée à [0, 100]."""
-    return max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * loss) - 3.1669))
+    """Précision d'un coup (forme Lichess, pente _ACCURACY_SLOPE), bornée à [0, 100]."""
+    return max(0.0, min(100.0, 103.1668 * math.exp(-_ACCURACY_SLOPE * loss) - 3.1669))
 
 
 def _move_accuracy(loss: float) -> float:
-    """Précision d'un coup, formule Lichess complète (bonus +1), bornée à [0, 100]."""
+    """Précision d'un coup, forme Lichess complète (bonus +1, pente _ACCURACY_SLOPE), bornée à [0, 100]."""
     if loss <= 0:
         return 100.0
-    return max(0.0, min(100.0, 103.1668100711649 * math.exp(-0.04354415386753951 * loss)
+    return max(0.0, min(100.0, 103.1668100711649 * math.exp(-_ACCURACY_SLOPE * loss)
                         - 3.166924740191411 + 1))
 
 
 def _game_accuracy(plies: list, color: str) -> float | None:
-    """Précision de la partie pour color, algorithme Lichess (AccuracyPercent.scala).
+    """Précision de la partie pour color : moyenne pondérée de Lichess (AccuracyPercent.scala),
+    sans sa moyenne harmonique (sprint 75, calibrage sur chess.com).
 
     Série des % de gain point de vue blancs sur les N+1 positions ; une
     fenêtre glissante par coup (le début répète la première fenêtre) ; poids
     d'un coup = écart-type (population) de sa fenêtre, borné [0,5 ; 12].
-    Précision = (moyenne pondérée + moyenne harmonique) / 2 sur les coups de color.
+    Précision = moyenne pondérée des précisions par coup de color.
     """
     if not any(p.color == color for p in plies):
         return None
@@ -92,11 +101,7 @@ def _game_accuracy(plies: list, color: str) -> float | None:
     weights = [max(0.5, min(12.0, statistics.pstdev(w))) for w in windows]
 
     pairs = [(_move_accuracy(_effective_loss(p)), w) for p, w in zip(plies, weights) if p.color == color]
-    weighted = sum(a * w for a, w in pairs) / sum(w for _, w in pairs)
-    # Écart à Lichess : plancher à 1 % par coup, sinon une précision nulle
-    # (gaffe totale) rendrait la moyenne harmonique indéfinie.
-    harmonic = statistics.harmonic_mean([max(1.0, a) for a, _ in pairs])
-    return round((weighted + harmonic) / 2, 1)
+    return round(sum(a * w for a, w in pairs) / sum(w for _, w in pairs), 1)
 
 
 def _label(p) -> str:
@@ -165,25 +170,41 @@ def story_line(plies: list, nico_color: str, outcome: str) -> str:
 
 
 # Sprint 73 : bilan chiffré de la légende Telegram (décisions de Nico du 2026-12-03).
-_EXCELLENT_MAX = 3  # perte (pts) sous laquelle un coup correct est « excellent »
-_MISSED_OPPONENT_MIN, _MISSED_REPLY_MIN = 20, 10  # règle de la ligne 🔎 (erreur non punie)
-MOVE_CATEGORIES = ("brilliant", "best", "excellent", "good", "inaccuracy", "mistake", "missed", "blunder")
+# Sprint 75 : seuils recalibrés sur chess.com, catégorie théorie en tête.
+_EXCELLENT_MAX = 2  # perte (pts) sous laquelle un coup correct est « excellent »
+_MISSED_OPPONENT_MIN, _MISSED_REPLY_MIN = 10, 5  # règle de la ligne 🔎 (erreur non punie)
+MOVE_CATEGORIES = ("book", "brilliant", "best", "excellent", "good", "inaccuracy", "mistake", "missed", "blunder")
 # Note d'un axe : icône du coup dont la perte donnerait la précision moyenne de l'axe ;
 # seuils de perte (pts) des catégories de coup, convertis en précision par _accuracy.
-_GRADE_LOSSES = ((1, "best"), (3, "excellent"), (10, "good"), (20, "inaccuracy"), (30, "mistake"))
+_GRADE_LOSSES = ((1, "best"), (2, "excellent"), (5, "good"), (10, "inaccuracy"), (20, "mistake"))
 AXES = ("opening", "tactics", "strategy", "middlegame", "endgame")
 
 
+def _book_plies(plies: list) -> int:
+    """Nombre de demi-coups de théorie en tête de partie : coups joués tant que la position
+    qui en résulte est dans la table d'ouvertures (même règle que player_stats._theory_moves)."""
+    table = _table()
+    for i, p in enumerate(plies):
+        board = chess.Board(p.fen_before)
+        board.push_uci(p.uci)
+        if board.epd() not in table:
+            return i
+    return len(plies)
+
+
 def move_counts(plies: list, color: str) -> dict:
-    """Nombre de coups de color par catégorie, chaque coup dans une seule : brillant, sinon
-    manqué (réponse qui perd ≥ 10 pts à une erreur adverse ≥ 20 pts), sinon sa qualité,
-    « correct » coupé en excellent (< 3 pts) et bon."""
+    """Nombre de coups de color par catégorie, chaque coup dans une seule : théorie, sinon
+    brillant, sinon manqué (réponse qui perd ≥ 5 pts à une erreur adverse ≥ 10 pts), sinon
+    sa qualité, « correct » coupé en excellent (< 2 pts) et bon."""
+    book = _book_plies(plies)
     counts = dict.fromkeys(MOVE_CATEGORIES, 0)
     for i, p in enumerate(plies):
         if p.color != color:
             continue
         prev = plies[i - 1] if i > 0 else None
-        if is_brilliant(p.fen_before, p.uci, p.win_before, p.loss):
+        if i < book:
+            category = "book"
+        elif is_brilliant(p.fen_before, p.uci, p.win_before, p.loss):
             category = "brilliant"
         elif prev is not None and prev.loss >= _MISSED_OPPONENT_MIN and p.loss >= _MISSED_REPLY_MIN:
             category = "missed"
@@ -217,6 +238,37 @@ def axis_grades(plies: list, color: str) -> dict:
         mean = sum(values) / len(values)
         grades[axis] = next((q for loss, q in _GRADE_LOSSES if mean >= _accuracy(loss)), "blunder")
     return grades
+
+
+def _scores(plies: list, color: str) -> dict:
+    """Métriques de la fiche qui dépendent des qualités et des pertes des coups : compteurs
+    par qualité, premier coup d'erreur, précisions par phase et de la partie. Extrait de
+    summarize (sprint 75) pour le recalcul des fiches stockées (scripts/recalc_chess_scores.py)."""
+    nico = [p for p in plies if p.color == color]
+    opponent = [p for p in plies if p.color != color]
+    scores = {}
+    for quality in _QUALITIES:
+        scores[f"nico_{quality}"] = sum(1 for p in nico if p.quality == quality)
+        # Sprint 50 : mêmes comptes pour l'adversaire (bilan des deux camps).
+        scores[f"opponent_{quality}"] = sum(1 for p in opponent if p.quality == quality)
+
+    def first_error(side):
+        return next((p.move_number for p in side if p.quality in _ERROR_QUALITIES), None)
+
+    scores["first_error_nico"] = first_error(nico)
+    scores["first_error_opponent"] = first_error(opponent)
+
+    for phase in _PHASES:
+        losses = [_effective_loss(p) for p in nico if p.phase == phase]
+        scores[f"accuracy_{phase}"] = (
+            round(sum(_accuracy(loss) for loss in losses) / len(losses), 1) if losses else None
+        )
+
+    # Sprint 29 : précision unique de la partie (Lichess) ; accuracy_{phase}
+    # gardées pour la compatibilité des fiches, plus affichées.
+    scores["accuracy"] = _game_accuracy(plies, color)
+    scores["accuracy_opponent"] = _game_accuracy(plies, "black" if color == "white" else "white")
+    return scores
 
 
 def summarize(analysis: GameAnalysis) -> dict:
@@ -257,29 +309,9 @@ def summarize(analysis: GameAnalysis) -> dict:
         "n_plies": len(plies),
     }
 
-    for quality in _QUALITIES:
-        summary[f"nico_{quality}"] = sum(1 for p in nico if p.quality == quality)
-        # Sprint 50 : mêmes comptes pour l'adversaire (bilan des deux camps).
-        summary[f"opponent_{quality}"] = sum(1 for p in opponent if p.quality == quality)
+    summary.update(_scores(plies, color))
     summary["nico_moves"] = len(nico)
     summary["opponent_moves"] = len(opponent)
-
-    def first_error(side):
-        return next((p.move_number for p in side if p.quality in _ERROR_QUALITIES), None)
-
-    summary["first_error_nico"] = first_error(nico)
-    summary["first_error_opponent"] = first_error(opponent)
-
-    for phase in _PHASES:
-        losses = [_effective_loss(p) for p in nico if p.phase == phase]
-        summary[f"accuracy_{phase}"] = (
-            round(sum(_accuracy(loss) for loss in losses) / len(losses), 1) if losses else None
-        )
-
-    # Sprint 29 : précision unique de la partie (Lichess) ; accuracy_{phase}
-    # gardées pour la compatibilité des fiches, plus affichées.
-    summary["accuracy"] = _game_accuracy(plies, color)
-    summary["accuracy_opponent"] = _game_accuracy(plies, "black" if color == "white" else "white")
 
     # Sprint 50 : coups brillants de Nico (sacrifice de pièce sain), « 21.Nxf7!!, … ».
     brilliant = [f"{_label(p)}!!" for p in nico if is_brilliant(p.fen_before, p.uci, p.win_before, p.loss)]

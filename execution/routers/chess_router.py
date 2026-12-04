@@ -1087,7 +1087,7 @@ def _fit_entry(entry: str, budget: int) -> str:
 
 
 # Sprint 73 : lignes du bilan chiffré de la légende Telegram, dans l'ordre affiché.
-_COUNT_LINES = (("brilliant", "💥 Brillants"), ("best", "🔵 Meilleurs"), ("excellent", "✳️ Excellents"),
+_COUNT_LINES = (("book", "📖 Théorie"), ("brilliant", "💥 Brillants"), ("best", "🔵 Meilleurs"), ("excellent", "✳️ Excellents"),
                 ("good", "⚪ Bons"), ("inaccuracy", "🩷 Imprécisions"), ("mistake", "🔴 Erreurs"),
                 ("missed", "❓ Manqués"), ("blunder", "⚫ Gaffes"))
 _AXES_FR = {"opening": "Ouverture", "tactics": "Tactique", "strategy": "Stratégie",
