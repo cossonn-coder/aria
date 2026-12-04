@@ -1,6 +1,6 @@
 # Sprint 75 — calibrage de la précision sur chess.com
 
-**Phase** : implémentation, tronçon 01 fait (2026-12-04).
+**Phase** : implémentation, tronçons 01 et 02 faits (2026-12-04).
 **Branche** : `feat/sprint75-calibrage-precision`.
 **Docs** : `calibrage_precision.md` (mesures sur la partie du 2026-12-04), `audit_precision.md` (code touché).
 
@@ -22,7 +22,7 @@
 | # | Kickoff | Contenu | État |
 |---|---|---|---|
 | 01 | `01_formule_seuils.md` | c, moyenne pondérée seule, seuils 5/10/20, catégorie théorie, `_GRADE_LOSSES`, test de calibrage (fixture `partie_calibrage_plies.json`) | ✅ |
-| 02 | `02_recalcul_fiches.md` | `update_chess_game_scores` (writer) + `scripts/recalc_chess_scores.py` idempotent | ⏳ |
+| 02 | `02_recalcul_fiches.md` | `update_chess_game_scores` (writer) + `scripts/recalc_chess_scores.py` idempotent | ✅ |
 | 03 | `03_run_live.txt` | Nico : recalcul (service arrêté), nouvelle partie, `/precision`, `/ouvertures` | ⏳ |
 
 ## Dettes ouvertes par le sprint 75
@@ -57,8 +57,10 @@ Candidats non retenus pour ce sprint : tagueur tactique (74-1, 74-2), regroupeme
 
 ## §REPRISE
 
-Lire `CLAUDE.md`, ce fichier, `audit_precision.md`. Prochaine étape : tronçon 02 (`02_recalcul_fiches.md`).
+Lire `CLAUDE.md`, ce fichier, `audit_precision.md`. Prochaine étape : tronçon 03 (`03_run_live.txt`, Nico).
 
 2026-12-04 : premier `/sprint-auto sprint 75` arrêté en préconditions, aucun tronçon commencé, aucun code touché. Baseline rouge (39 échecs, 654 verts) attribuée à `/tmp` (tmpfs) plein à 100 %. Après redémarrage de la VM (`/tmp` sur disque) : `./venv/bin/pytest tests/ -q` doit être vert, puis relancer `/sprint-auto sprint 75`.
 
 2026-12-04 : tronçon 01 fait (pytest : 694 verts). Sur la partie de calibrage : précision 65,8 / 63,8. Écart au kickoff : la règle de la table d'ouvertures donne 3 coups de théorie blancs mais **2 noirs** (3...a6 hors table ; chess.com en compte 3). Règle gardée, test aligné sur 3 / 2. Tests du router et de `_summary` : `_book_plies` neutralisé (positions factices non rejouables).
+
+2026-12-04 : tronçon 02 fait. `update_chess_game_scores` (writer, liste fermée de clés, `ValueError` sinon) et `scripts/recalc_chess_scores.py` (essai à blanc par défaut, `--apply` service arrêté, sauvegarde `.pre-sprint75-*`, relecture de contrôle). Seul refactor : `_scores(plies, color)` extrait de `summarize`. ChromaDB 1.5.5 : un `None` en `update` retire la clé, ce qui équivaut à une fiche écrite avec `None` (clé absente). Essai à blanc sur le palace prod : 742 fiches lues, 0 sans coups, 742 à modifier (attendu : la formule change toutes les précisions). Le recalcul part des pertes arrondies à 0,1 de `plies_json` : une fiche neuve peut différer de 0,1 pt de son recalcul.

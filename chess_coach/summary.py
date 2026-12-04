@@ -240,6 +240,37 @@ def axis_grades(plies: list, color: str) -> dict:
     return grades
 
 
+def _scores(plies: list, color: str) -> dict:
+    """Métriques de la fiche qui dépendent des qualités et des pertes des coups : compteurs
+    par qualité, premier coup d'erreur, précisions par phase et de la partie. Extrait de
+    summarize (sprint 75) pour le recalcul des fiches stockées (scripts/recalc_chess_scores.py)."""
+    nico = [p for p in plies if p.color == color]
+    opponent = [p for p in plies if p.color != color]
+    scores = {}
+    for quality in _QUALITIES:
+        scores[f"nico_{quality}"] = sum(1 for p in nico if p.quality == quality)
+        # Sprint 50 : mêmes comptes pour l'adversaire (bilan des deux camps).
+        scores[f"opponent_{quality}"] = sum(1 for p in opponent if p.quality == quality)
+
+    def first_error(side):
+        return next((p.move_number for p in side if p.quality in _ERROR_QUALITIES), None)
+
+    scores["first_error_nico"] = first_error(nico)
+    scores["first_error_opponent"] = first_error(opponent)
+
+    for phase in _PHASES:
+        losses = [_effective_loss(p) for p in nico if p.phase == phase]
+        scores[f"accuracy_{phase}"] = (
+            round(sum(_accuracy(loss) for loss in losses) / len(losses), 1) if losses else None
+        )
+
+    # Sprint 29 : précision unique de la partie (Lichess) ; accuracy_{phase}
+    # gardées pour la compatibilité des fiches, plus affichées.
+    scores["accuracy"] = _game_accuracy(plies, color)
+    scores["accuracy_opponent"] = _game_accuracy(plies, "black" if color == "white" else "white")
+    return scores
+
+
 def summarize(analysis: GameAnalysis) -> dict:
     """GameAnalysis → métadonnées scalaires de la fiche `chess_game`."""
     headers = analysis.headers
@@ -278,29 +309,9 @@ def summarize(analysis: GameAnalysis) -> dict:
         "n_plies": len(plies),
     }
 
-    for quality in _QUALITIES:
-        summary[f"nico_{quality}"] = sum(1 for p in nico if p.quality == quality)
-        # Sprint 50 : mêmes comptes pour l'adversaire (bilan des deux camps).
-        summary[f"opponent_{quality}"] = sum(1 for p in opponent if p.quality == quality)
+    summary.update(_scores(plies, color))
     summary["nico_moves"] = len(nico)
     summary["opponent_moves"] = len(opponent)
-
-    def first_error(side):
-        return next((p.move_number for p in side if p.quality in _ERROR_QUALITIES), None)
-
-    summary["first_error_nico"] = first_error(nico)
-    summary["first_error_opponent"] = first_error(opponent)
-
-    for phase in _PHASES:
-        losses = [_effective_loss(p) for p in nico if p.phase == phase]
-        summary[f"accuracy_{phase}"] = (
-            round(sum(_accuracy(loss) for loss in losses) / len(losses), 1) if losses else None
-        )
-
-    # Sprint 29 : précision unique de la partie (Lichess) ; accuracy_{phase}
-    # gardées pour la compatibilité des fiches, plus affichées.
-    summary["accuracy"] = _game_accuracy(plies, color)
-    summary["accuracy_opponent"] = _game_accuracy(plies, "black" if color == "white" else "white")
 
     # Sprint 50 : coups brillants de Nico (sacrifice de pièce sain), « 21.Nxf7!!, … ».
     brilliant = [f"{_label(p)}!!" for p in nico if is_brilliant(p.fen_before, p.uci, p.win_before, p.loss)]

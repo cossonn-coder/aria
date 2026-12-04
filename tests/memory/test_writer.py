@@ -408,3 +408,11 @@ def test_write_board_feedback_structural_fields(fake_col):
     meta = fake_col.last_meta
     assert (meta["wing"], meta["room"], meta["type"]) == ("aria_feedback", "board", "sent_message")
     assert meta["reaction"] == "👎" and meta["comment"] == "faux" and meta["reacted_at"]
+
+
+def test_update_chess_game_scores_passes_allowed_keys_and_refuses_room(fake_col):
+    w.update_chess_game_scores("chess_game_x", {"accuracy": 64.0, "nico_inaccuracy": 3})
+    assert fake_col.calls == [{"ids": ["chess_game_x"],
+                               "metadatas": [{"accuracy": 64.0, "nico_inaccuracy": 3}]}]
+    with pytest.raises(ValueError):
+        w.update_chess_game_scores("chess_game_x", {"room": "chess_autre"})
