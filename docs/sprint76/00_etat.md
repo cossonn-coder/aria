@@ -1,7 +1,34 @@
 # Sprint 76 — forme de la formule de précision
 
-**Phase** : à concevoir (`/conception sprint 76`).
-**Branche** : à créer à l'ouverture.
+**Phase** : B figée le 2026-12-04, prêt pour `/sprint-auto sprint 76`.
+**Branche** : `feat/sprint76-forme-precision`.
+**Docs** : `audit_formule.md` (diagnostic et mesures).
+
+## Constat de l'audit
+
+La fenêtre de pondération Lichess varie avec la longueur de partie : c'est elle qui crée le biais de longueur.
+Moyenne arithmétique des précisions par coup, c = 0,20 : écart absolu moyen 3,9 pts contre 10,9 en prod
+[n=11 parties, validation croisée par partie 3,9]. Détail : `audit_formule.md`.
+
+## Décisions arrêtées
+
+- Précision de partie = moyenne arithmétique des précisions par coup, `_ACCURACY_SLOPE` = 0,20. Raison : meilleure forme mesurée, un seul paramètre, cohérente avec `/precision`, `/ouvertures` et les phases.
+- Recalcul des fiches par `scripts/recalc_chess_scores.py --apply` (inchangé), service arrêté, au run live. Palace prod touché : sauvegarde et contrôle déjà dans le script.
+- Baisse des précisions par coup acceptée (perte 5 : 56 → 39).
+- Un tronçon de code + run live.
+
+## Tronçons
+
+| # | Kickoff | Contenu | État |
+|---|---|---|---|
+| 01 | `01_moyenne_arithmetique.md` | `_game_accuracy` arithmétique, c = 0,20, test nominal | ⏳ |
+| 02 | `02_run_live.txt` | Nico : recalcul des fiches, nouvelle partie vs chess.com, `/precision`, `/ouvertures` | ⏳ |
+
+Dette fermée par le sprint (si le run live confirme) : 75-4.
+
+## §REPRISE
+
+Conception figée. Exécution : `/sprint-auto sprint 76` (tronçon 01), puis run live par Nico (`02_run_live.txt`).
 
 ## Sujet proposé
 
