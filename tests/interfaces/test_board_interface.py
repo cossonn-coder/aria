@@ -156,6 +156,8 @@ def test_index_serves_chessboard_page(monkeypatch):
         # Sprint 41, tronçon 01 : page mobile (viewport, Mini App, barre d'éval, onglets, barre du bas).
         assert 'name="viewport"' in page and "telegram-web-app.js" in page
         assert 'id="evalbar"' in page and 'id="tabs"' in page and 'id="bottombar"' in page
+        # Mini App sur ordinateur : plein écran pour la disposition PC.
+        assert "telegram.requestFullscreen()" in page and '"tdesktop"' in page
         # Sprint 49, tronçon 02 : flèche bleue sans rationnement.
         assert "blueAllowed" not in page
         # Sprint 68, tronçon 05 : case Anticipation, camp du bas envoyé à /position.

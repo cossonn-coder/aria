@@ -1604,6 +1604,13 @@ if (telegram?.initData) {
   telegram.ready();
   telegram.expand();
   telegram.disableVerticalSwipes();
+  // Telegram sur ordinateur ouvre la Mini App dans une fenêtre étroite (< 700 px) qui
+  // déclenche la disposition téléphone : en plein écran, la disposition PC s'affiche.
+  // Plein écran introduit par la version 8.0 de l'API Mini App (appel refusé avant).
+  const desktop = ["tdesktop", "macos", "web", "weba", "webk", "unigram"];
+  if (desktop.includes(telegram.platform) && telegram.isVersionAtLeast("8.0")) {
+    telegram.requestFullscreen();
+  }
 }
 
 // Seuil 2e chance (sprint 66) : rétabli avant toute ouverture, fiche Telegram comprise
