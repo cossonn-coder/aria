@@ -55,6 +55,11 @@ log = get_logger(__name__)
 HISTORY_MESSAGE_MAX_CHARS = 1_500
 HISTORY_BUDGET_CHARS = 6_000
 
+# Room épisodique des échanges sans intent résolu (sprint 77) : sans elle, un
+# message court (« code X 8426, retiens le ») n'était jamais écrit en mémoire.
+# Ne doit jamais valoir "general", room exclue par retrieve_memories.
+NO_INTENT_ROOM = "sans_intent"
+
 # Règles fixes injectées en tête de chaque contexte LLM (sprint 56, constats 3
 # à 6 de l'audit) : le LLM prétendait avoir corrigé la base, promettait des
 # fonctions, notait des consignes qu'il ne pouvait pas garder, et calculait des
@@ -409,25 +414,26 @@ class LLMExecutionRouter(BaseRouter):
         # ── 10. Écriture MemPalace ───────────────────────────────────────────
         # Écriture après résolution complète — jamais sur un état intermédiaire.
         # Non bloquant : une erreur mémoire ne doit pas tuer la réponse.
-        if intent is None:
-            log.info("memory_write SKIPPED reason=no_intent_resolved")
-        else:
-            try:
-                write_interaction(
-                    text=f"USER:\n{message}\n\nARIA:\n{result}",
-                    intent_id=intent.id,
-                    intent_name=intent.name,
-                    source="llm_execution_router",
-                )
-                log.info(
-                    "memory_write OK wing=aria_episodic intent_id=%s intent_name=%s",
-                    intent.id, intent.name,
-                )
-            except Exception:
-                log.exception(
-                    "memory_write ERROR intent_id=%s intent_name=%s",
-                    intent.id, intent.name,
-                )
+        # Sans intent résolu, l'échange va quand même en épisodique, dans une
+        # room dédiée, pour rester retrouvable par le sens (sprint 77).
+        room = intent.id if intent else NO_INTENT_ROOM
+        intent_name = intent.name if intent else None
+        try:
+            write_interaction(
+                text=f"USER:\n{message}\n\nARIA:\n{result}",
+                intent_id=room,
+                intent_name=intent_name,
+                source="llm_execution_router",
+            )
+            log.info(
+                "memory_write OK wing=aria_episodic room=%s intent_name=%s",
+                room, intent_name,
+            )
+        except Exception:
+            log.exception(
+                "memory_write ERROR room=%s intent_name=%s",
+                room, intent_name,
+            )
 
         # Historique conversationnel : écrit même sans intent résolu
         # (amendement Nico 2026-10-15). Même politique non bloquante.

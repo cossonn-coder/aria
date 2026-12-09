@@ -45,7 +45,7 @@ Tronçon 03 : run live par Nico.
 
 | # | Kickoff | Contenu | État |
 |---|---|---|---|
-| 01 | `01_episodique_sans_intent.md` | `llm_router` étape 10 : écriture épisodique sans intent, room dédiée | ⏳ |
+| 01 | `01_episodique_sans_intent.md` | `llm_router` étape 10 : écriture épisodique sans intent, room dédiée | ✅ room `sans_intent` (`NO_INTENT_ROOM`), 696 verts |
 | 02 | `02_faits_retenus.md` | `FACT_STORE`, `load_facts`, section des faits retenus, `ARIA_RULES`, `/faits`, `/oublie N` | ⏳ |
 | 03 | `03_run_live.txt` | Nico : retiens, `/faits`, rappel, `test`, question non enregistrée, `/oublie` | ⏳ |
 
@@ -60,4 +60,5 @@ Dette fermée par le sprint (si le run live confirme) : #17 (premier caller de `
 
 ## §REPRISE
 
-Conception figée. Prochaine étape : `/sprint-auto sprint 77` (tronçons 01 puis 02), puis run live 03 par Nico.
+Tronçon 01 fait (2026-12-09) : sans intent, `write_interaction` écrit dans la room `sans_intent`.
+Trois tests adaptés (ils affirmaient l'absence d'écriture). Prochaine étape : tronçon 02 (`02_faits_retenus.md`), puis run live 03 par Nico.
