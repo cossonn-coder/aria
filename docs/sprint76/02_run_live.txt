@@ -1,0 +1,25 @@
+Sprint 76 — run live (Nico)
+
+1. Recalcul des fiches
+   Essai à blanc (lecture seule) :
+     cd ~/Nextcloud/projects/aria && ./venv/bin/python scripts/recalc_chess_scores.py
+   Attendu : environ 740 fiches à modifier, précisions plausibles (40-90).
+   Repères (ARIA attendu / chess.com) : Udders8 ≈ 66,6 / 64,0 ; nonong0405 ≈ 68,8 / 67,9 ;
+   Rameshtpj ≈ 63,0 / 68,5 (était 31,9).
+   Puis, service arrêté :
+     sudo systemctl stop aria.service
+     ./venv/bin/python scripts/recalc_chess_scores.py --apply
+     sudo systemctl start aria.service
+   Attendu : « Conforme », chemin de sauvegarde affiché.
+
+2. Nouvelle partie
+   Envoyer sur Telegram le PGN de la prochaine partie jouée, comme d'habitude.
+   Attendu : précision des deux camps à moins de 5 pts environ du bilan chess.com
+   (davantage toléré sur une partie de moins de 20 coups).
+   Envoyer la capture du bilan chess.com à Claude Code pour la comparaison.
+
+3. Statistiques : /precision puis /ouvertures.
+   Attendu : pas d'erreur ; valeurs cohérentes avec les précisions de partie.
+
+4. Logs : sudo journalctl -u aria -f -o cat
+   Attendu : aucune trace d'erreur pendant 2 et 3.

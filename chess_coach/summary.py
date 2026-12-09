@@ -13,7 +13,6 @@
 
 import json
 import math
-import statistics
 
 import chess
 
@@ -62,10 +61,10 @@ def _outcome(result: str, nico_color: str) -> str:
     return "unknown"
 
 
-# Pente de l'exponentielle des précisions par coup (Lichess : 0,04354). Calibrée sur le bilan
-# chess.com (sprint 75), provisoire [n=1 partie] : ajustée au fil des parties de calibrage,
-# voir docs/sprint75/calibrage_precision.md (dette 75-4).
-_ACCURACY_SLOPE = 0.12
+# Pente de l'exponentielle des précisions par coup (Lichess : 0,04354). Calibrée au sprint 76
+# sur 11 parties chess.com avec la moyenne arithmétique [n=11 parties], voir
+# docs/sprint76/audit_formule.md ; à revérifier au fil des bilans quotidiens.
+_ACCURACY_SLOPE = 0.20
 
 
 def _accuracy(loss: float) -> float:
@@ -82,26 +81,16 @@ def _move_accuracy(loss: float) -> float:
 
 
 def _game_accuracy(plies: list, color: str) -> float | None:
-    """Précision de la partie pour color : moyenne pondérée de Lichess (AccuracyPercent.scala),
-    sans sa moyenne harmonique (sprint 75, calibrage sur chess.com).
+    """Précision de la partie pour color : moyenne arithmétique des précisions par coup
+    de color, arrondie à 0,1 ; None si color n'a joué aucun coup.
 
-    Série des % de gain point de vue blancs sur les N+1 positions ; une
-    fenêtre glissante par coup (le début répète la première fenêtre) ; poids
-    d'un coup = écart-type (population) de sa fenêtre, borné [0,5 ; 12].
-    Précision = moyenne pondérée des précisions par coup de color.
+    Sprint 76 : plus de pondération Lichess. Sa fenêtre glissante varie avec la
+    longueur de la partie et créait un biais de longueur (voir docs/sprint76/audit_formule.md).
     """
-    if not any(p.color == color for p in plies):
+    accuracies = [_move_accuracy(_effective_loss(p)) for p in plies if p.color == color]
+    if not accuracies:
         return None
-    series = [p.win_before if p.color == "white" else 100 - p.win_before for p in plies]
-    last = plies[-1]
-    series.append(last.win_after if last.color == "white" else 100 - last.win_after)
-    window = max(2, min(8, (len(series) - 1) // 10))
-    windows = [series[:window]] * max(0, min(window, len(series)) - 2)
-    windows += [series[i:i + window] for i in range(len(series) - window + 1)]
-    weights = [max(0.5, min(12.0, statistics.pstdev(w))) for w in windows]
-
-    pairs = [(_move_accuracy(_effective_loss(p)), w) for p, w in zip(plies, weights) if p.color == color]
-    return round(sum(a * w for a, w in pairs) / sum(w for _, w in pairs), 1)
+    return round(sum(accuracies) / len(accuracies), 1)
 
 
 def _label(p) -> str:

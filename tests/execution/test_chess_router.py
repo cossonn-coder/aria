@@ -94,9 +94,9 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
     # Deux fiches saison 1 : une ancienne, puis la partie courante (même doc_id).
     current = "chess_game_" + hashlib.sha256(b"a7a6a7a6").hexdigest()[:16]
     bridge = MagicMock()
-    # Sprint 52 : précisions des fiches (ancienne 50 %, courante 7 %) pour la ligne 🏅.
+    # Sprint 52 : précisions des fiches (ancienne 50 %, courante 0 %) pour la ligne 🏅.
     bridge.load_chess_games.return_value = [{**_season_game("chess_game_old"), "accuracy": 50.0},
-                                            {**_season_game(current), "accuracy": 7.0}]
+                                            {**_season_game(current), "accuracy": 0.0}]
 
     result = ChessExecutionRouter(llm_execution_router=llm_exec, mempalace_bridge=bridge).execute(
         {"op_type": "chess_analysis", "content": "[White \"Ami\"] 1. e4", "metadata": {"chat_id": 42}}
@@ -107,7 +107,7 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
     # Ligne déterministe (tronçon 08) entre le texte LLM et le bloc Progression.
     assert report.startswith(
         "explication\n➖ Issue inconnue : creux 30 % au coup 19, pic 50 % au coup 17. "
-        "Tournants : coups 17...Ng4+ (−20 pts) et 19...a6 (−20 pts).\n\n🎯 Précision : toi 7 % (1307)\n"
+        "Tournants : coups 17...Ng4+ (−20 pts) et 19...a6 (−20 pts).\n\n🎯 Précision : toi 0 % (1307)\n"
         "Meilleurs coups : toi 0/2 · adversaire 0/0\nErreurs : toi 2 erreurs · adversaire aucune\n"
         "Pire coup 17...Ng4+ (50 % → 30 %)\n"
         "🔵 meilleur 0 / 0 · ⚪ correct 0 / 0 · 🩷 imprécision 0 / 0 · 🔴 erreur 2 / 0 · ⚫ gaffe 0 / 0 · "
@@ -115,12 +115,12 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
         "🎮 Progression — saison 1, partie 2")
     # Sprint 52 : le rang de la précision est la dernière ligne du message.
     assert report.endswith(
-        "\n\n🏅 Précision 7 % : 2e sur 2 en cadence inconnue, partie courte (≤ 25 coups)")
-    assert "précision Nico : 7 %" in delegated["content"]
+        "\n\n🏅 Précision 0 % : 2e sur 2 en cadence inconnue, partie courte (≤ 25 coups)")
+    assert "précision Nico : 0 %" in delegated["content"]
     assert "Historique (données) : 2 parties saison 1, classement global" in delegated["content"]
     # Sprint 71 : seule la courbe part, sans texte ; LLM sans Bilan → légende = titre.
     assert result["text"] == ""
-    assert result["images"][0]["caption"].startswith("explication — 19 coups\n🎯 Précision : toi 7 % (1307)\n")
+    assert result["images"][0]["caption"].startswith("explication — 19 coups\n🎯 Précision : toi 0 % (1307)\n")
     assert len(result["images"]) == 1
     minis = json.loads(minis_json)
     assert minis[0]["caption"].startswith("Position 1 — coup 17 (noirs) : joué 🔴 17...Ng4+")
@@ -498,7 +498,7 @@ def test_entries_move_to_captions(monkeypatch, tmp_path, saved):
     assert result["text"] == ""
     assert len(result["images"]) == 1 and result["images"][0]["path"].endswith("_curve.png")
     assert result["images"][0]["caption"] == (
-        "Partie contre Ami — 19 coups\n🎯 Précision : toi 7 % (1307)\ntoi · adversaire\n"
+        "Partie contre Ami — 19 coups\n🎯 Précision : toi 0 % (1307)\ntoi · adversaire\n"
         "📖 Théorie 0 · 0\n💥 Brillants 0 · 0\n🔵 Meilleurs 0 · 0\n✳️ Excellents 0 · 0\n⚪ Bons 0 · 0\n"
         "🩷 Imprécisions 0 · 0\n🔴 Erreurs 1 · 0\n❓ Manqués 1 · 0\n⚫ Gaffes 0 · 0\n"
         "Ouverture — · Tactique — · Stratégie 🔴\nMilieu 🔴 · Finale —\n"
@@ -510,7 +510,7 @@ def test_missing_entry_keeps_current_behavior(monkeypatch, tmp_path, saved):
     result = _run_with_llm_text(monkeypatch, tmp_path, llm)
 
     # Sprint 71 : le Bilan reste en légende de la courbe même en repli.
-    assert result["images"][0]["caption"].startswith("Partie contre Ami — 19 coups\n🎯 Précision : toi 7 % (1307)\n")
+    assert result["images"][0]["caption"].startswith("Partie contre Ami — 19 coups\n🎯 Précision : toi 0 % (1307)\n")
     assert _report(saved).startswith(llm.replace("\n", f"\n{_STORY}\n", 1) + "\n\n🎯 ")
     # Repli : légende = ligne factuelle + ligne « Variante : » du code, rien d'autre.
     assert _captions(saved)[0].count("\n") == 1
@@ -645,8 +645,8 @@ def test_multi_games_grouped_answer(monkeypatch, tmp_path):
 
     # Sprint 71 : une courbe par partie, légende préfixée ; plus de bloc de texte par partie.
     assert [i["caption"].split("\n")[:2] for i in result["images"]] == [
-        ["Partie 1 — explication — 17 coups", "🎯 Précision : toi 7 %"],
-        ["Partie 2 — explication — 17 coups", "🎯 Précision : toi 7 %"]]
+        ["Partie 1 — explication — 17 coups", "🎯 Précision : toi 0 %"],
+        ["Partie 2 — explication — 17 coups", "🎯 Précision : toi 0 %"]]
     assert result["text"] == ""
     assert write_game.call_count == 2
 
@@ -713,7 +713,7 @@ def test_multi_games_known_and_repeated(monkeypatch, tmp_path):
     assert write_game.call_count == 1
     assert result["text"] == "Partie 1 — déjà envoyée\n\nPartie 3 — déjà envoyée"
     assert [i["caption"].split("\n")[:2] for i in result["images"]] == [
-        ["Partie 2 — explication — 17 coups", "🎯 Précision : toi 7 %"]]
+        ["Partie 2 — explication — 17 coups", "🎯 Précision : toi 0 %"]]
 
 
 def test_multi_games_all_known_text_only(monkeypatch, tmp_path):

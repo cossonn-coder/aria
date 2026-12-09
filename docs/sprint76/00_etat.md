@@ -1,7 +1,44 @@
 # Sprint 76 — forme de la formule de précision
 
-**Phase** : à concevoir (`/conception sprint 76`).
-**Branche** : à créer à l'ouverture.
+**Phase** : clos le 2026-12-09 sur demande de Nico (tag `sprint-76`). Run live : points 1 et 2 faits, points 3 et 4 non joués.
+**Branche** : `feat/sprint76-forme-precision`.
+**Docs** : `audit_formule.md` (diagnostic et mesures).
+
+## Constat de l'audit
+
+La fenêtre de pondération Lichess varie avec la longueur de partie : c'est elle qui crée le biais de longueur.
+Moyenne arithmétique des précisions par coup, c = 0,20 : écart absolu moyen 3,9 pts contre 10,9 en prod
+[n=11 parties, validation croisée par partie 3,9]. Détail : `audit_formule.md`.
+
+## Décisions arrêtées
+
+- Précision de partie = moyenne arithmétique des précisions par coup, `_ACCURACY_SLOPE` = 0,20. Raison : meilleure forme mesurée, un seul paramètre, cohérente avec `/precision`, `/ouvertures` et les phases.
+- Recalcul des fiches par `scripts/recalc_chess_scores.py --apply` (inchangé), service arrêté, au run live. Palace prod touché : sauvegarde et contrôle déjà dans le script.
+- Baisse des précisions par coup acceptée (perte 5 : 56 → 39).
+- Un tronçon de code + run live.
+
+## Tronçons
+
+| # | Kickoff | Contenu | État |
+|---|---|---|---|
+| 01 | `01_moyenne_arithmetique.md` | `_game_accuracy` arithmétique, c = 0,20, test nominal | ✅ |
+| 02 | `02_run_live.txt` | Nico : recalcul des fiches, nouvelle partie vs chess.com, `/precision`, `/ouvertures` | ◐ points 1-2 faits (Δ ≤ 7,3 pts [n=2 parties]), 3-4 non joués |
+
+Dette fermée par le sprint (si le run live confirme) : 75-4.
+
+## Clôture (2026-12-09)
+
+Sprint clos sur demande de Nico. Dette 75-4 fermée : écart par partie ramené dans la cible [n=13 parties, `audit_chesscom_3parties.md`].
+Arbitrages ouverts du § 8 de l'audit reportés en dettes 76-1 à 76-4 (`docs/sprint78/00_etat.md`).
+
+## §REPRISE
+
+Tronçon 01 fait (`chess_coach/summary.py` : moyenne arithmétique, c = 0,20, `import statistics` retiré ;
+test renommé `test_accuracy_arithmetic_and_worst_move` ; `tests/execution/test_chess_router.py` : précision figée 7 % → 0 %).
+Reste : run live par Nico (`02_run_live.txt`).
+Run live, point 1 fait (fiches recalculées : Udders8 66,6 / 63,6). Point 2 : Skecek (09/12) Δ −3,2 / −2,7, Danya (07/12) Δ −2,8 / −7,3.
+Audit du brief chess.com sur 3 parties (2026-12-09) : `audit_chesscom_3parties.md`, arbitrages en § 8.
+Hors kickoff, validé en live le 2026-12-04 : échiquier en plein écran sur Telegram Desktop (disposition PC), fiche conservée au rechargement (commits `e9690d4`, `28844db`).
 
 ## Sujet proposé
 
