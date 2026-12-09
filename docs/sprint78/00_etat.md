@@ -12,7 +12,7 @@
 ## Carte des tronçons
 | # | Tronçon | État |
 |---|---|---|
-| 01 | `01_bilan_issue.md` : ligne 🏁 du bilan, `/issue` multi-mots, période n'importe où | ⏳ |
+| 01 | `01_bilan_issue.md` : ligne 🏁 du bilan, `/issue` multi-mots, période n'importe où | ✅ |
 | 02 | `02_echiquier_issue_cadence.md` : cases gagne/nulle + menu cadence → `Result` / `[Cadence]` → champ `cadence` | ⏳ |
 | 03 | `03_centipions.md` : `game_cp` / `cp_stats`, `/precision centipions` (alias `cp`), ligne 📊 du bilan | ⏳ |
 | 04 | `04_run_live.txt` : run live (Nico) | ⏳ |
@@ -29,7 +29,8 @@
 - Bilan Telegram : ligne `📊 cp : ouverture +35 (moy. +12) · milieu −420 au coup 24 (moy. −180) · finale +80 (moy. −30)`.
 
 ## §REPRISE
-Conception figée. Lancer `/sprint-auto sprint 78` (tronçons 01 → 03), puis run live 04 par Nico.
+Tronçon 01 fait (ligne 🏁 `_outcome_line`, `parse_issue_args` → `(adversaire, outcome, cadence)`, `is_cadence`
+supprimé, période n'importe où). Reprendre au tronçon 02, puis 03, puis run live 04 par Nico.
 
 ## Dettes ouvertes par le sprint 78
 | # | Dette | Constat | Piste |

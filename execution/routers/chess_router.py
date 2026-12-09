@@ -1096,10 +1096,18 @@ _AXES_FR = {"opening": "Ouverture", "tactics": "Tactique", "strategy": "Stratég
 _GRADE_MARK = {key: label.split()[0] for key, label in _COUNT_LINES}
 
 
+def _outcome_line(summary: dict) -> str:
+    """Ligne d'issue du point de vue de Nico (sprint 78) : « 🏁 Victoire (1-0) » ;
+    résultat entre parenthèses omis s'il est vide ou « * »."""
+    text = _OUTCOME_FR[summary["outcome"]].capitalize()
+    result = summary["result"]
+    return f"🏁 {text} ({result})" if result and result != "*" else f"🏁 {text}"
+
+
 def _curve_caption(title: str, url: str | None, summary: dict, analysis) -> str:
     """
     Légende de la courbe, seule image envoyée (sprint 71). Sprint 73 : que des chiffres,
-    le texte du LLM reste dans l'échiquier. Titre et nombre de coups, précision des deux
+    le texte du LLM reste dans l'échiquier. Titre et nombre de coups, issue (sprint 78), précision des deux
     camps, coups par catégorie « toi · adversaire », notes de Nico par axe (icône de
     catégorie de coup), puis la ligne du
     lien vers l'échiquier si `url` est connue.
@@ -1107,7 +1115,8 @@ def _curve_caption(title: str, url: str | None, summary: dict, analysis) -> str:
     color = analysis.nico_color
     opponent = "black" if color == "white" else "white"
     nico, opp = move_counts(analysis.plies, color), move_counts(analysis.plies, opponent)
-    lines = [f"{title} — {analysis.plies[-1].move_number} coups"] + _accuracy_lines(summary)
+    lines = [f"{title} — {analysis.plies[-1].move_number} coups", _outcome_line(summary)]
+    lines += _accuracy_lines(summary)
     lines.append("toi · adversaire")
     lines += [f"{label} {nico[key]} · {opp[key]}" for key, label in _COUNT_LINES]
     grades = axis_grades(analysis.plies, color)

@@ -167,16 +167,16 @@ _CADENCE_WORDS = ("rapide", "blitz", "longue")
 
 def parse_period_args(args: list[str]) -> tuple[str, str | None, str | None, bool, bool]:
     """Arguments de /parties et /ouvertures → (requête d'ouverture, période ou None,
-    cadence ou None, details, pire). Les mots de cadence, « details » et « pire » (sprint 74)
-    sont retirés à n'importe quelle place ; puis le dernier mot restant est la période s'il en
-    est une, le reste la requête."""
+    cadence ou None, details, pire). Les mots de période (sprint 78), de cadence, « details » et
+    « pire » (sprint 74) sont retirés à n'importe quelle place (premier mot de période ou de
+    cadence trouvé) ; le reste est la requête."""
     plain = [_plain(arg) for arg in args]
     cadence = next((word for word in plain if word in _CADENCE_WORDS), None)
+    period = next((_PERIOD_WORDS[word] for word in plain if word in _PERIOD_WORDS), None)
     details = "details" in plain
     worst = "pire" in plain
-    words = [arg for arg, word in zip(args, plain) if word not in _CADENCE_WORDS and word not in ("details", "pire")]
-    period = _PERIOD_WORDS.get(_plain(words[-1])) if words else None
-    words = words[:-1] if period else words
+    words = [arg for arg, word in zip(args, plain)
+             if word not in _CADENCE_WORDS and word not in _PERIOD_WORDS and word not in ("details", "pire")]
     return " ".join(words), period, cadence, details, worst
 
 
@@ -633,28 +633,28 @@ FORGET_TEXT = "🧹 Conversation oubliée. Les souvenirs restent."
 # memory.writer.update_chess_game_result ; ce module ne fait que les
 # calculs et les textes, sans LLM.
 
-COMMANDS["issue"] = ("Corrige l'issue ou la cadence d'une partie "
-                     "(/issue <adversaire> victoire|nulle|défaite|rapide|blitz|longue)")
+COMMANDS["issue"] = ("Corrige l'issue et/ou la cadence d'une partie "
+                     "(/issue <adversaire> [victoire|nulle|défaite] [rapide|blitz|longue])")
 
-ISSUE_USAGE = "Syntaxe : /issue <adversaire> victoire|nulle|défaite|rapide|blitz|longue"
+ISSUE_USAGE = "Syntaxe : /issue <adversaire> [victoire|nulle|défaite] [rapide|blitz|longue]"
 
 # Mot accepté (sans accent ni casse, cf. _plain) → outcome de la fiche.
 _ISSUE_WORDS = {"victoire": "win", "nulle": "draw", "defaite": "loss"}
 
 
-def parse_issue_args(args: list[str]) -> tuple[str, str] | None:
-    """Arguments de /issue → (adversaire, outcome ou cadence) ; None si la syntaxe est
-    invalide. Une cadence (rapide|blitz|longue, sprint 74) est rendue telle quelle."""
-    if len(args) != 2:
+def parse_issue_args(args: list[str]) -> tuple[str, str | None, str | None] | None:
+    """Arguments de /issue → (adversaire, outcome ou None, cadence ou None) ; None si la
+    syntaxe est invalide. Sprint 78 : mots d'issue et de cadence à n'importe quelle place,
+    les autres arguments joints forment l'adversaire (noms à espaces permis). Invalide si
+    adversaire vide, aucun mot-clé, ou deux issues (ou deux cadences) différentes."""
+    plain = [_plain(arg) for arg in args]
+    outcomes = {_ISSUE_WORDS[word] for word in plain if word in _ISSUE_WORDS}
+    cadences = {word for word in plain if word in _CADENCE_WORDS}
+    opponent = " ".join(arg for arg, word in zip(args, plain)
+                        if word not in _ISSUE_WORDS and word not in _CADENCE_WORDS)
+    if not opponent or not (outcomes or cadences) or len(outcomes) > 1 or len(cadences) > 1:
         return None
-    word = _plain(args[1])
-    value = word if word in _CADENCE_WORDS else _ISSUE_WORDS.get(word)
-    return (args[0], value) if value else None
-
-
-def is_cadence(value: str) -> bool:
-    """Vrai si la valeur rendue par parse_issue_args est une cadence (pas une issue)."""
-    return value in _CADENCE_WORDS
+    return opponent, next(iter(outcomes), None), next(iter(cadences), None)
 
 
 def latest_game_against(games: list[dict], opponent: str) -> dict | None:

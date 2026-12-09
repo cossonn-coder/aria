@@ -120,7 +120,7 @@ def test_execute_returns_text_and_images_and_delegates_reasoning(monkeypatch, tm
     assert "Historique (données) : 2 parties saison 1, classement global" in delegated["content"]
     # Sprint 71 : seule la courbe part, sans texte ; LLM sans Bilan → légende = titre.
     assert result["text"] == ""
-    assert result["images"][0]["caption"].startswith("explication — 19 coups\n🎯 Précision : toi 0 % (1307)\n")
+    assert result["images"][0]["caption"].startswith("explication — 19 coups\n🏁 Issue inconnue\n🎯 Précision : toi 0 % (1307)\n")
     assert len(result["images"]) == 1
     minis = json.loads(minis_json)
     assert minis[0]["caption"].startswith("Position 1 — coup 17 (noirs) : joué 🔴 17...Ng4+")
@@ -498,7 +498,7 @@ def test_entries_move_to_captions(monkeypatch, tmp_path, saved):
     assert result["text"] == ""
     assert len(result["images"]) == 1 and result["images"][0]["path"].endswith("_curve.png")
     assert result["images"][0]["caption"] == (
-        "Partie contre Ami — 19 coups\n🎯 Précision : toi 0 % (1307)\ntoi · adversaire\n"
+        "Partie contre Ami — 19 coups\n🏁 Issue inconnue\n🎯 Précision : toi 0 % (1307)\ntoi · adversaire\n"
         "📖 Théorie 0 · 0\n💥 Brillants 0 · 0\n🔵 Meilleurs 0 · 0\n✳️ Excellents 0 · 0\n⚪ Bons 0 · 0\n"
         "🩷 Imprécisions 0 · 0\n🔴 Erreurs 1 · 0\n❓ Manqués 1 · 0\n⚫ Gaffes 0 · 0\n"
         "Ouverture — · Tactique — · Stratégie 🔴\nMilieu 🔴 · Finale —\n"
@@ -510,7 +510,7 @@ def test_missing_entry_keeps_current_behavior(monkeypatch, tmp_path, saved):
     result = _run_with_llm_text(monkeypatch, tmp_path, llm)
 
     # Sprint 71 : le Bilan reste en légende de la courbe même en repli.
-    assert result["images"][0]["caption"].startswith("Partie contre Ami — 19 coups\n🎯 Précision : toi 0 % (1307)\n")
+    assert result["images"][0]["caption"].startswith("Partie contre Ami — 19 coups\n🏁 Issue inconnue\n🎯 Précision : toi 0 % (1307)\n")
     assert _report(saved).startswith(llm.replace("\n", f"\n{_STORY}\n", 1) + "\n\n🎯 ")
     # Repli : légende = ligne factuelle + ligne « Variante : » du code, rien d'autre.
     assert _captions(saved)[0].count("\n") == 1
@@ -645,8 +645,8 @@ def test_multi_games_grouped_answer(monkeypatch, tmp_path):
 
     # Sprint 71 : une courbe par partie, légende préfixée ; plus de bloc de texte par partie.
     assert [i["caption"].split("\n")[:2] for i in result["images"]] == [
-        ["Partie 1 — explication — 17 coups", "🎯 Précision : toi 0 %"],
-        ["Partie 2 — explication — 17 coups", "🎯 Précision : toi 0 %"]]
+        ["Partie 1 — explication — 17 coups", "🏁 Victoire (0-1)"],
+        ["Partie 2 — explication — 17 coups", "🏁 Victoire (0-1)"]]
     assert result["text"] == ""
     assert write_game.call_count == 2
 
@@ -713,7 +713,7 @@ def test_multi_games_known_and_repeated(monkeypatch, tmp_path):
     assert write_game.call_count == 1
     assert result["text"] == "Partie 1 — déjà envoyée\n\nPartie 3 — déjà envoyée"
     assert [i["caption"].split("\n")[:2] for i in result["images"]] == [
-        ["Partie 2 — explication — 17 coups", "🎯 Précision : toi 0 %"]]
+        ["Partie 2 — explication — 17 coups", "🏁 Issue inconnue"]]
 
 
 def test_multi_games_all_known_text_only(monkeypatch, tmp_path):
@@ -994,7 +994,7 @@ def test_conversion_line_and_miniature_before_curve(monkeypatch, tmp_path, saved
     assert _captions(saved) == [
         "Conversion — coup 3 : idée répétée 🟢 3.Kd2 (activer le roi), proposée 3 fois ; joué ⚪ 3.b3"]
     assert len(result["images"]) == 1
-    assert result["images"][0]["caption"].startswith("Partie contre Ami — 12 coups\n🎯 Précision : toi 100 % · adversaire 100 %\n")
+    assert result["images"][0]["caption"].startswith("Partie contre Ami — 12 coups\n🏁 Défaite (0-1)\n🎯 Précision : toi 100 % · adversaire 100 %\n")
 
 
 def test_game_without_clock_forbids_time_talk(monkeypatch, tmp_path, saved):
@@ -1345,3 +1345,12 @@ def test_explosive_variant_prolonged_with_point():
     assert "15.Bxb4+ (suite forcée)" in facts
     assert "% de gain Nico" not in facts
     assert "  pointe (données) : 14.Ba3 cloue Nb4 sur Ke7" in facts
+
+
+def test_curve_caption_outcome_line():
+    """Sprint 78 : ligne 🏁 d'issue (point de vue Nico) sous le titre de la légende."""
+    summary = {"outcome": "win", "result": "1-0", "accuracy": None}
+    analysis = GameAnalysis(headers={}, nico_color="black", color_source="header",
+                            plies=[_ply(1, 17, "Ng4+", "d6", "d7d6")], critical=[])
+    caption = chess_router_mod._curve_caption("Partie contre Ami", None, summary, analysis)
+    assert caption.split("\n")[:2] == ["Partie contre Ami — 17 coups", "🏁 Victoire (1-0)"]

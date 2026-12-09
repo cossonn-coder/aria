@@ -283,7 +283,7 @@ def test_issue_picks_latest_game_and_computes_result():
         {"id": "b", "opponent": "tailor4321", "date": "2026.11.11", "nico_color": "black"},
         {"id": "c", "opponent": "Autre", "date": "2026.11.12", "nico_color": "white"},
     ]
-    opponent, outcome = meta_commands.parse_issue_args(["TAILOR4321", "Victoire"])
+    opponent, outcome, _ = meta_commands.parse_issue_args(["TAILOR4321", "Victoire"])
     game = meta_commands.latest_game_against(games, opponent)
     assert game["id"] == "b"
     assert (outcome, meta_commands.result_for(outcome, game["nico_color"])) == ("win", "0-1")
@@ -296,6 +296,19 @@ def test_issue_no_game_and_bad_args():
     assert meta_commands.no_game_against_text("Inconnu") == "Aucune partie contre Inconnu."
     assert meta_commands.parse_issue_args(["Tailor4321"]) is None
     assert meta_commands.parse_issue_args(["Tailor4321", "gain"]) is None
+    assert meta_commands.parse_issue_args(["victoire", "defaite", "x"]) is None
+
+
+def test_issue_several_keywords_any_order():
+    """Sprint 78 : issue et cadence ensemble, à n'importe quelle place."""
+    assert meta_commands.parse_issue_args(["GianLuca", "longue", "défaite"]) == ("GianLuca", "loss", "longue")
+    assert meta_commands.parse_issue_args(["défaite", "GianLuca"]) == ("GianLuca", "loss", None)
+    assert meta_commands.parse_issue_args(["GianLuca"]) is None
+
+
+def test_parse_period_args_period_anywhere():
+    """Sprint 78 : la période est reconnue à n'importe quelle place."""
+    assert meta_commands.parse_period_args(["semaine", "sicilienne"]) == ("sicilienne", "week", None, False, False)
 
 
 # ── /consigne, /consignes (sprint 56, tronçon 04) ────────────────────────────
@@ -378,9 +391,8 @@ def test_game_cadence_long_and_filter_prefers_field():
 
 
 def test_issue_cadence_word():
-    opponent, value = meta_commands.parse_issue_args(["Jonathan", "Longue"])
-    assert (opponent, value, meta_commands.is_cadence(value)) == ("Jonathan", "longue", True)
-    assert not meta_commands.is_cadence(meta_commands.parse_issue_args(["x", "nulle"])[1])
+    assert meta_commands.parse_issue_args(["Jonathan", "Longue"]) == ("Jonathan", None, "longue")
+    assert meta_commands.parse_issue_args(["x", "nulle"]) == ("x", "draw", None)
     game = {"opponent": "Jonathan", "date": "2026.12.02"}
     assert meta_commands.cadence_text(game, "longue") == "✅ Cadence corrigée : contre Jonathan (2026-12-02) → longue."
 
