@@ -455,6 +455,26 @@ def test_precision_endgame_axis():
                           "3 lignes masquées (moins de 5)"]
 
 
+def _cp_game():
+    """Nico blancs, ouverture 50 → 75 %, milieu chute 75 → 25 % au coup 2, finale 25 → 50 %."""
+    rows = [("white", "opening", 50, 50), ("black", "opening", 50, 50),
+            ("white", "middlegame", 75, 25), ("black", "middlegame", 75, 75),
+            ("white", "endgame", 25, 50), ("black", "endgame", 50, 50)]
+    plies = [{"color": c, "move_number": i // 2 + 1, "uci": "0000", "phase": ph, "win_before": wb,
+              "win_after": wa, "loss": 0.0, "quality": "best"} for i, (c, ph, wb, wa) in enumerate(rows)]
+    return {"opening": "x", "opening_group": "Dutch Defense", "nico_color": "white", "outcome": "win",
+            "accuracy": 80.0, "plies_json": json.dumps(plies)}
+
+
+def test_precision_centipions_axis():
+    """Sprint 78 : axe centipions (alias cp), Nico seul, signe toujours affiché."""
+    assert meta_commands.parse_precision_args(["cp"])[0] == "centipions"
+    lines = meta_commands.precision_text([_cp_game() for _ in range(5)], axis="centipions").splitlines()
+    assert lines == ["Sortie d'ouverture : +298 cp [5 parties]",
+                     "Plus gros swing du milieu : −597 cp [5 parties]",
+                     "Variation en finale : +298 cp [5 parties]"]
+
+
 # ── Sprint 74 : option « pire » ──────────────────────────────────────────────
 
 def test_parse_pire_anywhere():

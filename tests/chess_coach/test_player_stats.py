@@ -3,11 +3,12 @@
 # Statistiques joueur « vous / pairs » (sprint 74, tronçon 01) : fiches factices en dicts.
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from chess_coach.player_stats import (
-    endgame_stats, grade, opening_stats, phase_stats, structure_stats, tactic_stats,
+    _cp, endgame_stats, game_cp, grade, opening_stats, phase_stats, structure_stats, tactic_stats,
 )
 
 _UCIS = ["e2e4", "e7e5", "g1f3", "b8c6"]
@@ -79,3 +80,19 @@ def test_empty_list_gives_none():
     assert tactic_stats([])[0]["accuracy"].value is None
     assert endgame_stats([])["themes"]["all"]["you"].value is None
     assert grade(None) is None
+
+
+# ── Sprint 78 : centipions par phase ─────────────────────────────────────────
+
+def test_game_cp_three_phases():
+    """Nico blancs : ouverture 50 → 75 %, milieu chute 75 → 25 % au coup 2, finale 25 → 50 %."""
+    rows = [("white", 1, "opening", 50, 50), ("black", 1, "opening", 50, 50),
+            ("white", 2, "middlegame", 75, 25), ("black", 2, "middlegame", 75, 75),
+            ("white", 3, "endgame", 25, 50), ("black", 3, "endgame", 50, 50)]
+    plies = [SimpleNamespace(color=c, move_number=m, phase=ph, win_before=wb, win_after=wa)
+             for c, m, ph, wb, wa in rows]
+    cp = game_cp(plies, "white")
+    assert _cp(50) == 0
+    assert cp["opening"] == pytest.approx(_cp(75))
+    assert cp["middlegame"] == (pytest.approx(-2 * _cp(75)), 2)
+    assert cp["endgame"] == pytest.approx(_cp(75))

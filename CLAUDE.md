@@ -136,9 +136,10 @@ Layout filesystem, backend chromadb-rust, quarantine
 Calcul à la lecture depuis les fiches `chess_game` (`chess_coach/player_stats.py`, aucun
 stockage) ; pairs = adversaires de Nico dans les mêmes parties. Rejeu des parties : plusieurs
 secondes, les handlers passent par `asyncio.to_thread`.
-- `/precision [ouverture|phase|structure|tactique|finale] [nom d'ouverture] [blancs|noirs]
+- `/precision [ouverture|phase|structure|tactique|finale|centipions] [nom d'ouverture] [blancs|noirs]
   [jour|semaine|mois|année|tout] [rapide|blitz|longue]` : vous / adv. / écart / note par ligne,
-  lignes de moins de 5 (parties ou coups) masquées et comptées.
+  lignes de moins de 5 (parties ou coups) masquées et comptées. Axe `centipions` (alias `cp`, sprint 78) :
+  Nico seul, cp moyens par phase reconstitués depuis le % (sortie d'ouverture, plus gros swing du milieu, finale).
 - `/ouvertures` : sous chaque bilan, ligne 🎯 (précision, écart à la moyenne de Nico, adv., phases,
   erreurs et coups de théorie par partie, note).
 - `/issue <adversaire> longue|rapide|blitz` : corrige la cadence de la dernière fiche (champ

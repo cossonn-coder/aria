@@ -68,7 +68,7 @@ def _report(saved) -> str:
 
 def _season_game(doc_id):
     """Fiche saison 1 minimale (clé difficulty, 20 demi-coups)."""
-    plies = [{"color": "black", "move_number": 20, "san": "Nf6", "loss": 0.0, "win_before": 50.0,
+    plies = [{"color": "black", "move_number": 20, "san": "Nf6", "loss": 0.0, "win_before": 50.0, "win_after": 50.0,
               "second_gap": 20.0, "difficulty": 1500.0, "tags": [], "best_san": "Nf6",
               "phase": "middlegame"}]
     return {"id": doc_id, "n_plies": 20, "plies_json": json.dumps(plies), "nico_color": "black",
@@ -498,7 +498,8 @@ def test_entries_move_to_captions(monkeypatch, tmp_path, saved):
     assert result["text"] == ""
     assert len(result["images"]) == 1 and result["images"][0]["path"].endswith("_curve.png")
     assert result["images"][0]["caption"] == (
-        "Partie contre Ami — 19 coups\n🏁 Issue inconnue\n🎯 Précision : toi 0 % (1307)\ntoi · adversaire\n"
+        "Partie contre Ami — 19 coups\n🏁 Issue inconnue\n🎯 Précision : toi 0 % (1307)\n"
+        "📊 cp : milieu −230 au coup 17 (moy. +0)\ntoi · adversaire\n"
         "📖 Théorie 0 · 0\n💥 Brillants 0 · 0\n🔵 Meilleurs 0 · 0\n✳️ Excellents 0 · 0\n⚪ Bons 0 · 0\n"
         "🩷 Imprécisions 0 · 0\n🔴 Erreurs 1 · 0\n❓ Manqués 1 · 0\n⚫ Gaffes 0 · 0\n"
         "Ouverture — · Tactique — · Stratégie 🔴\nMilieu 🔴 · Finale —\n"
@@ -669,6 +670,8 @@ def _duplicate_router(monkeypatch, tmp_path, games):
     monkeypatch.setattr(chess_router_mod, "render_position", lambda *a, **k: a[3])
     monkeypatch.setattr(chess_router_mod.config, "image_output_dir", str(tmp_path))
     monkeypatch.setattr(chess_router_mod, "write_chess_game", write_game)
+    # Fiches réduites à la détection de doublon : pas de moyennes de centipions (sprint 78).
+    monkeypatch.setattr(chess_router_mod, "cp_stats", lambda games: {})
     llm_exec = MagicMock()
     llm_exec.execute.return_value = {"text": "explication"}
     bridge = MagicMock()
@@ -1354,3 +1357,14 @@ def test_curve_caption_outcome_line():
                             plies=[_ply(1, 17, "Ng4+", "d6", "d7d6")], critical=[])
     caption = chess_router_mod._curve_caption("Partie contre Ami", None, summary, analysis)
     assert caption.split("\n")[:2] == ["Partie contre Ami — 17 coups", "🏁 Victoire (1-0)"]
+
+
+def test_curve_caption_cp_line():
+    """Sprint 78 : ligne 📊 des centipions de la partie, moyenne sur les fiches."""
+    summary = {"outcome": "win", "result": "1-0", "accuracy": None}
+    analysis = GameAnalysis(headers={}, nico_color="black", color_source="header",
+                            plies=[_ply(1, 17, "Ng4+", "d6", "d7d6")], critical=[])
+    games = [{"nico_color": "black", "plies_json": json.dumps(
+        [{"color": "black", "move_number": 17, "phase": "middlegame", "win_before": 50.0, "win_after": 30.0}])}]
+    caption = chess_router_mod._curve_caption("Partie contre Ami", None, summary, analysis, games)
+    assert "📊 cp : milieu −230 au coup 17 (moy. −230)" in caption

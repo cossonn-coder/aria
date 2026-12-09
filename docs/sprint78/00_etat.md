@@ -14,7 +14,7 @@
 |---|---|---|
 | 01 | `01_bilan_issue.md` : ligne 🏁 du bilan, `/issue` multi-mots, période n'importe où | ✅ |
 | 02 | `02_echiquier_issue_cadence.md` : cases gagne/nulle + menu cadence → `Result` / `[Cadence]` → champ `cadence` | ✅ |
-| 03 | `03_centipions.md` : `game_cp` / `cp_stats`, `/precision centipions` (alias `cp`), ligne 📊 du bilan | ⏳ |
+| 03 | `03_centipions.md` : `game_cp` / `cp_stats`, `/precision centipions` (alias `cp`), ligne 📊 du bilan | ✅ |
 | 04 | `04_run_live.txt` : run live (Nico) | ⏳ |
 
 ## Décisions arrêtées
@@ -32,7 +32,9 @@
 Tronçon 01 fait (ligne 🏁 `_outcome_line`, `parse_issue_args` → `(adversaire, outcome, cadence)`, `is_cadence`
 supprimé, période n'importe où). Tronçon 02 fait (cases `win-white` / `win-black` / `draw` exclusives et menu
 `cadence` sur l'échiquier, `exportPgn` → `Result` prioritaire + `[Cadence]`, `summarize` → `summary["cadence"]`).
-Reprendre au tronçon 03, puis run live 04 par Nico.
+Tronçon 03 fait (`player_stats._cp` / `game_cp` / `cp_stats` / `signed_cp`, axe `centipions` alias `cp` dans
+`/precision`, ligne 📊 `chess_router._cp_line` après les lignes 🎯, `_curve_caption(..., games)`). Ouverture `None`
+si le 1er demi-coup n'est pas d'ouverture. Reste : run live 04 par Nico.
 
 ## Dettes ouvertes par le sprint 78
 | # | Dette | Constat | Piste |

@@ -767,10 +767,12 @@ def no_fact_text(number: int) -> str:
 # Calcul à la lecture par chess_coach.player_stats (rejeu des parties : quelques
 # secondes, le handler appelle precision_text via asyncio.to_thread).
 
-COMMANDS["precision"] = ("Précision vous / adversaires (/precision [ouverture|phase|structure|tactique|finale] "
+COMMANDS["precision"] = ("Précision vous / adversaires (/precision [ouverture|phase|structure|tactique|finale|centipions] "
                          "[nom] [blancs|noirs] [jour|semaine|mois|année|tout] [rapide|blitz|longue])")
 
-PRECISION_AXES = ("ouverture", "phase", "structure", "tactique", "finale")
+PRECISION_AXES = ("ouverture", "phase", "structure", "tactique", "finale", "centipions")
+# Alias d'axe (sprint 78) : « cp » = « centipions ».
+_AXIS_ALIASES = {"cp": "centipions"}
 _COLOR_WORDS = {"blancs": "white", "noirs": "black"}
 # Seuil d'effectif (Nico, lot 2) : en dessous, la ligne est masquée et comptée.
 PRECISION_MIN_N = 5
@@ -791,8 +793,8 @@ def parse_precision_args(args: list[str]) -> tuple[str | None, str, str | None, 
     worst = any(_plain(a) == "pire" for a in args)
     args = [a for a in args if _plain(a) != "pire"]
     axis = None if worst else "ouverture"
-    if args and _plain(args[0]) in PRECISION_AXES:
-        axis, args = _plain(args[0]), args[1:]
+    if args and _AXIS_ALIASES.get(_plain(args[0]), _plain(args[0])) in PRECISION_AXES:
+        axis, args = _AXIS_ALIASES.get(_plain(args[0]), _plain(args[0])), args[1:]
     color = next((_COLOR_WORDS[_plain(a)] for a in args if _plain(a) in _COLOR_WORDS), None)
     args = [a for a in args if _plain(a) not in _COLOR_WORDS]
     query, period, cadence, _, _ = parse_period_args(args)
@@ -827,6 +829,20 @@ def _rows_text(rows: list, unit: str, precision: bool = True) -> list[str]:
     shown = [r for r in rows if r[1].n >= PRECISION_MIN_N]
     lines = [_you_peers_line(label, you, peers, unit, precision) for label, you, peers in shown]
     return lines + _masked_line(len(rows) - len(shown))
+
+
+# Libellés de l'axe centipions (sprint 78), ordre des phases.
+_CP_LABELS = {"opening": "Sortie d'ouverture", "middlegame": "Plus gros swing du milieu",
+              "endgame": "Variation en finale"}
+
+
+def _cp_lines(games: list[dict]) -> list[str]:
+    """/precision centipions : moyenne par phase de Nico seul (ni adv., ni écart, ni note) ;
+    lignes sous le seuil masquées et comptées."""
+    stats = player_stats.cp_stats(games)
+    shown = [(label, stats[k]) for k, label in _CP_LABELS.items() if stats[k].n >= PRECISION_MIN_N]
+    lines = [f"{label} : {player_stats.signed_cp(m.value)} cp {_count(m.n, 'partie')}" for label, m in shown]
+    return lines + _masked_line(len(_CP_LABELS) - len(shown))
 
 
 def _tactic_lines(themes: list) -> list[str]:
@@ -935,6 +951,9 @@ def precision_text(games: list[dict], axis: str | None = "ouverture", query: str
         return "\n".join(_rows_text(ordered(_phase_rows(games)), "coup")) or NO_PRECISION_GAMES
     if axis == "structure":
         return "\n".join(_rows_text(ordered(_structure_rows(games)), "coup")) or NO_PRECISION_GAMES
+    if axis == "centipions":
+        # « pire » ignoré : même sortie (kickoff sprint 78).
+        return "\n".join(_cp_lines(games))
     if axis == "tactique":
         themes = player_stats.tactic_stats(games)
         if worst:
