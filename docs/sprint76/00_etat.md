@@ -1,6 +1,6 @@
 # Sprint 76 — forme de la formule de précision
 
-**Phase** : B figée le 2026-12-04, prêt pour `/sprint-auto sprint 76`.
+**Phase** : clos le 2026-12-09 sur demande de Nico (tag `sprint-76`). Run live : points 1 et 2 faits, points 3 et 4 non joués.
 **Branche** : `feat/sprint76-forme-precision`.
 **Docs** : `audit_formule.md` (diagnostic et mesures).
 
@@ -22,9 +22,14 @@ Moyenne arithmétique des précisions par coup, c = 0,20 : écart absolu moyen 3
 | # | Kickoff | Contenu | État |
 |---|---|---|---|
 | 01 | `01_moyenne_arithmetique.md` | `_game_accuracy` arithmétique, c = 0,20, test nominal | ✅ |
-| 02 | `02_run_live.txt` | Nico : recalcul des fiches, nouvelle partie vs chess.com, `/precision`, `/ouvertures` | ⏳ |
+| 02 | `02_run_live.txt` | Nico : recalcul des fiches, nouvelle partie vs chess.com, `/precision`, `/ouvertures` | ◐ points 1-2 faits (Δ ≤ 7,3 pts [n=2 parties]), 3-4 non joués |
 
 Dette fermée par le sprint (si le run live confirme) : 75-4.
+
+## Clôture (2026-12-09)
+
+Sprint clos sur demande de Nico. Dette 75-4 fermée : écart par partie ramené dans la cible [n=13 parties, `audit_chesscom_3parties.md`].
+Arbitrages ouverts du § 8 de l'audit reportés en dettes 76-1 à 76-4 (`docs/sprint78/00_etat.md`).
 
 ## §REPRISE
 
