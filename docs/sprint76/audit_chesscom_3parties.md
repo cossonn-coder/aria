@@ -86,8 +86,8 @@ et somme des écarts de comptes [n=3 parties, 6 camps].
   −8 erreurs. Baisser les seuils fait basculer les coups en « manqué » (la règle de ligne 🔎 partage les seuils)
   et crée des gaffes en trop.
 - Coup « meilleur » si perte ≤ 0,5 (au lieu de « coup du moteur seulement ») : 72 → 66,
-  meilleurs 89 → 112 contre 99, excellents 56 → 33 contre 36. Le seul réglage qui rapproche
-  nettement une catégorie [n=3 parties].
+  meilleurs 89 → 112 contre 99 (l'écart change de sens), excellents 56 → 33 contre 36. Gain réel
+  sur les excellents seulement [n=3 parties] ; un seuil entre 0 et 0,5 serait à mesurer.
 
 Avec 3 parties de référence complète, aucun jeu de seuils ne se distingue du bruit d'un coup à l'autre.
 
@@ -108,7 +108,7 @@ L'absence de ligne théorie dans le brief (partie 1) vient du bilan périmé (§
 
 1. **Précision** : ne rien changer (recommandé). Cible atteinte [n=13 parties]. Le passage à 1 s par
    position reste une piste à remesurer sur plus de parties.
-2. **« Meilleur » si perte ≤ 0,5** : petit changement, rapproche meilleurs et excellents de chess.com.
+2. **« Meilleur » si perte ≤ 0,5** : petit changement, rapproche surtout les excellents de chess.com.
    Effet sur la précision : +0,3 pt au plus [n=3 parties].
 3. **Erreurs** : pas de correction fiable possible à n = 3. Il faut des parties avec NAG (export chess.com
    annoté, comme la partie 2) pour recaler l'échelle coup par coup.
