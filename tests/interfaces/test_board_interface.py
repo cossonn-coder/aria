@@ -173,6 +173,9 @@ def test_index_serves_chessboard_page(monkeypatch):
         # Téléphone : onglets sous l'échiquier, courbe ouverte par défaut.
         assert "#tabs { order: 3;" in page and "showTab($(\"tabs\").querySelector('[data-panel=\"graph\"]'))" in page
         assert "bottom: ground.state.orientation" in page
+        # Sprint 78, tronçon 02 : cases gagne / nulle et menu cadence.
+        assert 'id="win-white"' in page and 'id="win-black"' in page and 'id="draw"' in page
+        assert 'id="cadence"' in page and "headers.Cadence" in page
     finally:
         server.shutdown()
         server.server_close()

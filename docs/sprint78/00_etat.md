@@ -13,7 +13,7 @@
 | # | Tronçon | État |
 |---|---|---|
 | 01 | `01_bilan_issue.md` : ligne 🏁 du bilan, `/issue` multi-mots, période n'importe où | ✅ |
-| 02 | `02_echiquier_issue_cadence.md` : cases gagne/nulle + menu cadence → `Result` / `[Cadence]` → champ `cadence` | ⏳ |
+| 02 | `02_echiquier_issue_cadence.md` : cases gagne/nulle + menu cadence → `Result` / `[Cadence]` → champ `cadence` | ✅ |
 | 03 | `03_centipions.md` : `game_cp` / `cp_stats`, `/precision centipions` (alias `cp`), ligne 📊 du bilan | ⏳ |
 | 04 | `04_run_live.txt` : run live (Nico) | ⏳ |
 
@@ -30,7 +30,9 @@
 
 ## §REPRISE
 Tronçon 01 fait (ligne 🏁 `_outcome_line`, `parse_issue_args` → `(adversaire, outcome, cadence)`, `is_cadence`
-supprimé, période n'importe où). Reprendre au tronçon 02, puis 03, puis run live 04 par Nico.
+supprimé, période n'importe où). Tronçon 02 fait (cases `win-white` / `win-black` / `draw` exclusives et menu
+`cadence` sur l'échiquier, `exportPgn` → `Result` prioritaire + `[Cadence]`, `summarize` → `summary["cadence"]`).
+Reprendre au tronçon 03, puis run live 04 par Nico.
 
 ## Dettes ouvertes par le sprint 78
 | # | Dette | Constat | Piste |
