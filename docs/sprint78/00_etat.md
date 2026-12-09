@@ -1,7 +1,40 @@
 # Sprint 78
 
-**Phase** : à concevoir (`/conception sprint 78`), sujet à choisir par Nico.
-**Branche** : à créer à l'ouverture.
+**Phase** : B figée — prête pour `/sprint-auto sprint 78`.
+**Branche** : `feat/sprint78-issue-cadence`.
+
+## Sujet (Nico, 2026-12-09)
+1. Vainqueur visible sur le bilan de partie.
+2. Échiquier ARIA, saisie manuelle : déclarer le gain (blancs/noirs/nulle) et la cadence (rapide/blitz/longue).
+3. `/issue` multi-paramètres (`/issue GianLuca longue défaite`) ; vérifier `/parties`, `/ouvertures`.
+4. Centipions moyens par phase sur toute la base, et valeurs de la partie dans le bilan Telegram.
+
+## Carte des tronçons
+| # | Tronçon | État |
+|---|---|---|
+| 01 | `01_bilan_issue.md` : ligne 🏁 du bilan, `/issue` multi-mots, période n'importe où | ⏳ |
+| 02 | `02_echiquier_issue_cadence.md` : cases gagne/nulle + menu cadence → `Result` / `[Cadence]` → champ `cadence` | ⏳ |
+| 03 | `03_centipions.md` : `game_cp` / `cp_stats`, `/precision centipions` (alias `cp`), ligne 📊 du bilan | ⏳ |
+| 04 | `04_run_live.txt` : run live (Nico) | ⏳ |
+
+## Décisions arrêtées
+- Bilan : ligne fixe `🏁 Victoire (1-0)` sous le titre de la légende de courbe (le résultat n'y figurait pas).
+- Échiquier : case « gagne » à côté de chaque nom + case « nulle », exclusives ; rien coché → règle actuelle (mat/pat, sinon `*`).
+- Cadence échiquier : en-tête PGN `[Cadence "…"]` → `summarize` → champ `cadence` (même champ que `/issue`). Pas de TimeControl fictif.
+- `/issue` : mots-clés à n'importe quelle place, reste = adversaire ; les deux corrections en un appel.
+- Période reconnue n'importe où dans `/parties` `/ouvertures` `/precision` (OK Nico).
+- Centipions, point de vue Nico, reconstitués depuis le % (inverse de `_win`, borné ±1000) : ouverture = cp sortie − cp départ ;
+  milieu = plus grosse variation sur un demi-coup, signée ; finale = cp dernier coup − cp entrée finale (variation pendant la finale).
+  Moyenne sur les parties. Nouvel axe `/precision centipions` (alias `cp`), Nico seul.
+- Bilan Telegram : ligne `📊 cp : ouverture +35 (moy. +12) · milieu −420 au coup 24 (moy. −180) · finale +80 (moy. −30)`.
+
+## §REPRISE
+Conception figée. Lancer `/sprint-auto sprint 78` (tronçons 01 → 03), puis run live 04 par Nico.
+
+## Dettes ouvertes par le sprint 78
+| # | Dette | Constat | Piste |
+|---|---|---|---|
+| 78-1 | Deux grilles de cadence | `level._cadence` (ligne de rang) ignore le champ `cadence` et dit « classique » ; filtres = `game_cadence` (« longue ») | Faire lire `cadence` par `level.category`, unifier les seuils |
 
 ## Dettes ouvertes par les sprints 76 et 77
 
