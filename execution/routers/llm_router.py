@@ -34,7 +34,7 @@ from logger import get_logger
 from intent.intent_engine import IntentEngine
 from intent.intent_recall_engine import RecallDecision
 from llm.llm_router import LLMRouter
-from memory.writer import write_interaction, write_conversation_turn
+from memory.writer import write_interaction, write_conversation_turn, write_semantic_fact
 from memory.mempalace_bridge import MempalaceBridge
 from llm.intent_namer import extract_intent_name
 from agents.base_agent import AgentContext
@@ -44,6 +44,7 @@ from cognition.cognitive_context import MEMORY_TOP_K, LLM_ROLE_MAP, CognitiveOpe
 from cognition.memory_context import MemoryContext
 from cognition.cognitive_trace import CognitiveTrace
 from cognition.context_builder import build_context_block
+from cognition.cognitive_classifier import extract_fact
 from chess_coach.summary import games_context_section, games_stats_section
 
 log = get_logger(__name__)
@@ -68,17 +69,25 @@ ARIA_RULES = """[Règles d'Aria — fixées par le code]
 - Tu ne peux ni écrire, ni corriger, ni supprimer quoi que ce soit dans ta mémoire ou dans les fiches de parties. Ne dis jamais « c'est corrigé », « je corrige ma mémoire », « c'est enregistré ».
 - Pour corriger le résultat d'une partie, Nico tape : /issue <adversaire> victoire|nulle|défaite.
 - Pour qu'une consigne dure, Nico tape : /consigne <texte>. Ne réponds jamais « noté » ou « je le ferai désormais » sans le lui indiquer.
+- Pour qu'un fait soit retenu, Nico écrit « retiens … » (liste : /faits, retrait : /oublie N). Ne réponds jamais que tu ne peux pas retenir une information : indique-lui cette formule.
+- Les faits retenus ci-dessous sont sûrs : utilise-les pour répondre.
 - Une nouvelle fonction (ligne de bilan, alerte, calcul) demande du code : dis-le, ne promets pas de la faire.
 - Sans analyse moteur fournie dans le contexte, ne calcule pas de variante d'échecs et n'affirme pas qu'un coup gagne du matériel : dis que tu ne peux pas le vérifier et propose de renvoyer la partie.
 - Si une donnée manque dans le contexte, dis-le au lieu de l'inventer."""
 
 
-def _rules_block(consignes: list[dict]) -> str:
-    """Règles fixes, puis les consignes de Nico numérotées (section omise s'il n'y en a pas)."""
+def _rules_block(consignes: list[dict], facts: list[dict]) -> str:
+    """
+    Règles fixes, puis les consignes de Nico numérotées, puis ses faits retenus
+    numérotés et datés (sprint 77). Chaque section est omise si elle est vide.
+    """
     block = ARIA_RULES
     if consignes:
         lines = [f"{i}. {c['text']}" for i, c in enumerate(consignes, start=1)]
         block += "\n\n[Consignes de Nico]\n" + "\n".join(lines)
+    if facts:
+        lines = [f"{i}. ({f['timestamp'][:10]}) {f['text']}" for i, f in enumerate(facts, start=1)]
+        block += "\n\n[Faits retenus par Nico]\n" + "\n".join(lines)
     return block
 
 
@@ -198,8 +207,31 @@ class LLMExecutionRouter(BaseRouter):
         except ValueError:
             operation = CognitiveOperation.UNKNOWN
 
+        if operation == CognitiveOperation.FACT_STORE:
+            return {"text": self._store_fact(message, metadata)}
+
         result = self._run_pipeline(message, operation, metadata)
         return {"text": result}
+
+    def _store_fact(self, message: str, metadata: dict) -> str:
+        """
+        « retiens X » (sprint 77) : écrit le fait tel quel dans aria_semantic et
+        confirme avec son numéro. Pas d'intent, pas d'agent, pas de LLM.
+        L'échange est gardé dans l'historique conversationnel, comme au pipeline.
+        """
+        fact = extract_fact(message)
+        if not fact:
+            reply = "Rien à retenir : écris le fait avec « retiens », par exemple « retiens que le code est 8426 »."
+        else:
+            doc_id = write_semantic_fact(fact, subject="faits", source="telegram")
+            log.info("fact_store id=%s", doc_id)
+            n = len(self.mempalace_bridge.load_facts())
+            reply = f"Retenu : « {fact} » (fait n° {n}). Liste : /faits"
+
+        conversation_key = str(metadata.get("chat_id", "default"))
+        write_conversation_turn(conversation_key, "user", message)
+        write_conversation_turn(conversation_key, "assistant", reply)
+        return reply
 
     def _run_pipeline(self, message: str, operation: CognitiveOperation, metadata: dict) -> str:
         """
@@ -350,9 +382,10 @@ class LLMExecutionRouter(BaseRouter):
             global_memories=global_memories,
             document_hit=document_hit,
         )
-        # Règles d'honnêteté + consignes durables, en tête du contexte (sprint 56).
+        # Règles d'honnêteté + consignes durables (sprint 56) + faits retenus
+        # (sprint 77), en tête du contexte.
         consignes = self.mempalace_bridge.load_consignes()
-        head = _rules_block(consignes)
+        head = _rules_block(consignes, self.mempalace_bridge.load_facts())
         # Vraies fiches de parties sur une question d'échecs (sprint 56, constat 3) :
         # la recherche vectorielle n'en remontait que quelques-unes. Pas sur le
         # bilan d'une partie analysée (skip_history) : il a déjà ses données.

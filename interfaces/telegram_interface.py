@@ -39,6 +39,7 @@ from interfaces import meta_commands
 from interfaces.base_interface import BaseInterface
 from memory.writer import (
     delete_consigne,
+    delete_fact,
     update_chess_game_cadence,
     update_chess_game_result,
     update_message_feedback,
@@ -587,15 +588,34 @@ class TelegramInterface(BaseInterface):
 
     async def _cmd_oublie(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """
-        Marqueur de coupure : la clé est str(chat_id), la même que celle
-        de l'historique lu par llm_router (metadata chat_id).
+        Sans argument : marqueur de coupure ; la clé est str(chat_id), la même
+        que celle de l'historique lu par llm_router (metadata chat_id).
+        /oublie N (sprint 77) : retire le N-ième fait de /faits.
         """
         log.info("meta_command name=oublie")
         chat_id = update.effective_chat.id
+        if context.args:
+            await self._forget_fact(chat_id, context.args)
+            return
         key = str(chat_id)
         await asyncio.to_thread(write_conversation_reset, key)
         log.info("meta_oublie key=%s", key)
         await self._deliver(chat_id, meta_commands.FORGET_TEXT)
+
+    async def _forget_fact(self, chat_id: int, args: list[str]):
+        """/oublie N : supprime le fait n° N (ordre de /faits) par delete_fact."""
+        number = meta_commands.parse_oublie_args(args)
+        if number is None:
+            await self._deliver(chat_id, meta_commands.OUBLIE_USAGE)
+            return
+        facts = await asyncio.to_thread(self.bridge.load_facts)
+        if not 1 <= number <= len(facts):
+            await self._deliver(chat_id, meta_commands.no_fact_text(number))
+            return
+        fact = facts[number - 1]
+        await asyncio.to_thread(delete_fact, fact["id"])
+        log.info("meta_oublie fact id=%s", fact["id"])
+        await self._deliver(chat_id, meta_commands.fact_forgotten_text(number, fact["text"]))
 
     async def _cmd_issue(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Corrige result / outcome, ou la cadence (sprint 74), de la fiche la plus récente
@@ -651,6 +671,11 @@ class TelegramInterface(BaseInterface):
         log.info("meta_command name=consignes")
         consignes = await asyncio.to_thread(self.bridge.load_consignes)
         await self._deliver(update.effective_chat.id, meta_commands.consignes_text(consignes))
+
+    async def _cmd_faits(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        log.info("meta_command name=faits")
+        facts = await asyncio.to_thread(self.bridge.load_facts)
+        await self._deliver(update.effective_chat.id, meta_commands.facts_text(facts))
 
     # =========================================================
     # SIGNAL D'ATTENTE

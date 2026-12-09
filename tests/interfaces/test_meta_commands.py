@@ -487,3 +487,11 @@ def test_worst_games_restricted_to_opening():
     assert lines[0] == "📉 3 parties les moins précises :"
     assert all("Dutch Defense" in line for line in lines[1:])
     assert lines[-1].startswith("60 % · Dutch Defense (noirs)")
+
+
+# ── /faits (sprint 77, tronçon 02) ───────────────────────────────────────────
+
+def test_faits_text():
+    facts = [{"text": "code 8426", "timestamp": "2026-12-09T10:00:00+00:00"}]
+    assert meta_commands.facts_text(facts) == "1. (2026-12-09) code 8426"
+    assert meta_commands.facts_text([]) == "Aucun fait retenu."

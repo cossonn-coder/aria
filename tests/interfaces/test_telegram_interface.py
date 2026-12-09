@@ -337,11 +337,33 @@ async def test_oublie_writes_reset_marker_with_chat_key(monkeypatch):
     iface.app = MagicMock()
     iface.app.bot.send_message = AsyncMock()
 
-    await iface._cmd_oublie(_command_update(chat_id=42), None)
+    await iface._cmd_oublie(_command_update(chat_id=42), MagicMock(args=[]))
 
     assert written == ["42"]
     text = iface.app.bot.send_message.await_args.kwargs["text"]
     assert text == telegram_interface.meta_commands.FORGET_TEXT
+
+
+@pytest.mark.asyncio
+async def test_oublie_n_deletes_fact(monkeypatch):
+    """Sprint 77 : /oublie 2 retire le 2e fait de /faits, sans toucher à la conversation."""
+    deleted, resets = [], []
+    monkeypatch.setattr(telegram_interface, "delete_fact", deleted.append)
+    monkeypatch.setattr(telegram_interface, "write_conversation_reset", resets.append)
+    iface = TelegramInterface(kernel=MagicMock(), token="x")
+    iface.app = MagicMock()
+    iface.app.bot.send_message = AsyncMock()
+    iface.bridge = MagicMock()
+    iface.bridge.load_facts.return_value = [
+        {"id": "semantic_faits_a", "text": "a", "timestamp": "t"},
+        {"id": "semantic_faits_b", "text": "code 8426", "timestamp": "t"},
+    ]
+
+    await iface._cmd_oublie(_command_update(chat_id=42), MagicMock(args=["2"]))
+
+    assert deleted == ["semantic_faits_b"] and resets == []
+    text = iface.app.bot.send_message.await_args.kwargs["text"]
+    assert text == "🗑️ Fait 2 oublié : « code 8426 »"
 
 
 # ── Sprint 42 : aiguillage des documents reçus ──────────────────────────────

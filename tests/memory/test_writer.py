@@ -140,6 +140,14 @@ def test_write_semantic_fact_wing_and_room(fake_col):
     assert fake_col.last_meta["type"] == "semantic_fact"
 
 
+def test_write_semantic_fact_returns_id_and_delete_fact(fake_col):
+    """Sprint 77 : doc_id rendu (numéro du fait), suppression par /oublie N."""
+    doc_id = w.write_semantic_fact("code 8426", subject="faits", source="telegram")
+    assert doc_id.startswith("semantic_faits_") and fake_col.last_id == doc_id
+    w.delete_fact(doc_id)
+    assert fake_col.calls[-1] == {"ids": [doc_id]}
+
+
 # ── 10. write_classifier_cache — schéma post-T2 (dette #20) ───────────────────
 
 def test_write_classifier_cache_wing_and_document_format(fake_col):

@@ -429,6 +429,31 @@ def test_context_block_starts_with_rules_and_contains_consigne(mock_store):
     assert "[Consignes de Nico]\n1. réponds court" in captured["block"]
 
 
+# ── « retiens X » et faits retenus (sprint 77, tronçon 02) ──────────────────
+
+@patch("execution.routers.llm_router.write_conversation_turn")
+@patch("execution.routers.llm_router.write_semantic_fact", return_value="semantic_faits_x")
+def test_fact_store_writes_fact_and_confirms(mock_fact, mock_conv):
+    router, _, _, _, bridge = make_router()
+    bridge.load_facts.return_value = [{"id": "semantic_faits_x", "text": "code 8426", "timestamp": "t"}]
+    router.controller.run = MagicMock()
+
+    out = router.execute({"op_type": "fact_store", "content": "code 8426, retiens le.",
+                          "metadata": {"chat_id": 42}})
+
+    mock_fact.assert_called_once_with("code 8426", subject="faits", source="telegram")
+    assert out == {"text": "Retenu : « code 8426 » (fait n° 1). Liste : /faits"}
+    router.controller.run.assert_not_called()
+    assert mock_conv.call_count == 2
+
+
+def test_rules_block_lists_facts():
+    from execution.routers.llm_router import _rules_block
+    block = _rules_block([], [{"id": "f", "text": "code 8426", "timestamp": "2026-12-09T10:00:00+00:00"}])
+    assert "[Faits retenus par Nico]\n1. (2026-12-09) code 8426" in block
+    assert "[Faits retenus par Nico]" not in _rules_block([], [])
+
+
 # ── Parties fournies au LLM (sprint 56, tronçon 05) ──────────────────────────
 
 from execution.routers.llm_router import mentions_chess_games, requested_games_count

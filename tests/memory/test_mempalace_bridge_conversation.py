@@ -204,3 +204,23 @@ def test_load_consignes_filters_and_sorts():
 
     assert captured[0]["where"] == {"$and": [{"wing": "aria_semantic"}, {"type": "consigne"}]}
     assert [(c["id"], c["text"]) for c in consignes] == [("consigne_a", "première"), ("consigne_b", "deuxième")]
+
+
+# ── load_facts (sprint 77, tronçon 02) ───────────────────────────────────────
+
+def test_load_facts_filters_and_sorts():
+    fake_get, captured = _make_get({
+        "ids": ["semantic_faits_b", "semantic_faits_a"],
+        "documents": ["deuxième", "première"],
+        "metadatas": [
+            {"type": "semantic_fact", "timestamp": "2026-12-09T12:00:00+00:00"},
+            {"type": "semantic_fact", "timestamp": "2026-12-08T12:00:00+00:00"},
+        ],
+    })
+    bridge = MempalaceBridge(store=lambda **kw: {}, get_by_metadata=fake_get)
+
+    facts = bridge.load_facts()
+
+    assert captured[0]["where"] == {"$and": [{"wing": "aria_semantic"}, {"type": "semantic_fact"}]}
+    assert [(f["id"], f["text"]) for f in facts] == [
+        ("semantic_faits_a", "première"), ("semantic_faits_b", "deuxième")]

@@ -9,6 +9,7 @@
 #   1b. PGN collé (en-tête White/Black + coups)      → CHESS_ANALYSIS
 #   1c. Coup SAN après une position lue en image     → CHESS_BOARD_MOVE
 #   1d. Position citée après une analyse de partie   → CHESS_FOLLOWUP
+#   1e. « retiens X » à l'impératif (sprint 77)       → FACT_STORE
 #   2. URL http(s):// dans le message                → URL_READ
 #   2b. « oui » / « lis la suite » après lecture partielle → URL_READ
 #   2c. « relis… » ou « oui » après proposition de relecture → DOC_REREAD
@@ -31,6 +32,7 @@
 #   is_chess_image()                  — image d'échiquier à résoudre (sprint 59)
 #   detect_san_move()                 — premier coup SAN du message (sprint 59)
 #   detect_chess_followup()           — question citant une position analysée (sprint 63)
+#   detect_fact_store() / extract_fact() — « retiens X » et le fait à garder (sprint 77)
 
 import json
 import re
@@ -381,6 +383,65 @@ def extract_research_subject(message: str) -> str:
 # CLASSIFIER LLM
 # =========================================================
 
+# =========================================================
+# « RETIENS X » (sprint 77)
+# =========================================================
+
+# Déclencheurs à l'impératif, accents tolérés. « note » seul ne compte pas
+# (« note » est aussi un nom) : il faut « note que » ou « note bien ».
+_FACT_TRIGGER_RE = re.compile(
+    r"\b(retiens|m[ée]morise|note\s+que|note\s+bien|souviens[\s-]+toi\s+que)\b",
+    re.IGNORECASE,
+)
+# Première personne (« je retiens que… ») : Nico parle de lui, pas d'un ordre.
+_FIRST_PERSON_RE = re.compile(r"\bje\s*$", re.IGNORECASE)
+
+# Déclencheur complet à retirer du texte : verbe, « bien », « que / qu' »,
+# deux-points, et pronom final (« retiens le. », « retiens-la »), ce dernier
+# seulement s'il est suivi d'une ponctuation ou de la fin du message.
+_FACT_STRIP_RE = re.compile(
+    r"\b(?:retiens|m[ée]morise|note|souviens[\s-]+toi)"
+    r"(?:\s+bien)?"
+    r"(?:\s+que\b|\s+qu['’])?"
+    r"(?:[\s-]+(?:le|la|les|ça|ca|cela)(?=\s*(?:[.!,;:]|$)))?"
+    r"\s*:?",
+    re.IGNORECASE,
+)
+_FACT_EDGE_CHARS = " \t\n.,;:!-–—«»\"'"
+
+
+def detect_fact_store(message: str) -> bool:
+    """
+    Retourne True si le message demande à ARIA de retenir un fait.
+
+    Exemples positifs : "code de l'échiquier grenoblois 8426, retiens le.",
+    "retiens que la perceuse est dans le carton 162", "mémorise : rdv dentiste le 12"
+    Exemples négatifs : "tu te souviens du code ?" (question),
+    "je retiens que c'est cher" (première personne)
+    """
+    if message.strip().endswith("?"):
+        return False
+    match = _FACT_TRIGGER_RE.search(message)
+    if not match:
+        return False
+    return not _FIRST_PERSON_RE.search(message[:match.start()])
+
+
+def extract_fact(message: str) -> str:
+    """
+    Retourne le fait à retenir : le message sans son déclencheur, gardé tel quel
+    (pas de reformulation, décision du sprint 77). Chaîne vide s'il ne reste rien.
+
+    Ex. : "code de l'échiquier grenoblois 8426, retiens le." → "code de l'échiquier grenoblois 8426"
+    """
+    match = _FACT_STRIP_RE.search(message)
+    if not match:
+        return message.strip(_FACT_EDGE_CHARS)
+    before = message[:match.start()].strip(_FACT_EDGE_CHARS)
+    after = message[match.end():].strip(_FACT_EDGE_CHARS)
+    return " ".join(part for part in (before, after) if part)
+
+
 CLASSIFIER_PROMPT = """
 Tu es un classificateur d'opérations cognitives pour un assistant personnel.
 
@@ -442,6 +503,12 @@ def classify_operation(
     # ── 1d. Question citant une position d'une partie analysée (sprint 63) ──
     if detect_chess_followup(message, metadata, bridge):
         return CognitiveOperation.CHESS_FOLLOWUP
+
+    # ── 1e. « retiens X » → fait garanti (sprint 77) ───────────────────────
+    # Avant la règle URL et la règle « message court » : un fait peut contenir
+    # une adresse, et « retiens ça » doit répondre qu'il n'y a rien à retenir.
+    if detect_fact_store(message):
+        return CognitiveOperation.FACT_STORE
 
     # ── 2. URL collée → lecture de la page ──────────────────────────────────
     # Prioritaire sur la recherche web (URL + « cherche en ligne » = lecture)

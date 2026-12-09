@@ -18,6 +18,8 @@ de l'épisodique [n=970 tours depuis le 2026-11-01]. Détail : `audit_memoire_fa
 - Périmètre (Nico, 2026-12-09) : les deux volets. (1) Tout message passé à l'analyst est écrit en épisodique, même sans intent.
   (2) « retiens X » devient un fait garanti, relu à chaque question, et géré par `/faits` et `/oublie N`.
 - Texte stocké tel quel, sans le mot déclencheur. Raison : le critère est rempli sans reformulation, pas d'appel LLM et aucun risque d'invention.
+- `/oublie` (Nico, 2026-12-09, arbitrage pendant le tronçon 02) : sans argument, reste la remise à zéro de la conversation ;
+  `/oublie N` (N entier) retire le fait n° N de `/faits` via `delete_fact`. Raison : `/oublie` existait déjà (reset).
 - Relecture : tous les faits en tête de contexte, comme les consignes (délégué par Nico). Raison : le rappel par le sens peut manquer
   une question reformulée (top 5 vectoriel) ; une liste courte coûte peu de tokens. À revoir au-delà d'environ 100 faits.
 
@@ -46,7 +48,7 @@ Tronçon 03 : run live par Nico.
 | # | Kickoff | Contenu | État |
 |---|---|---|---|
 | 01 | `01_episodique_sans_intent.md` | `llm_router` étape 10 : écriture épisodique sans intent, room dédiée | ✅ room `sans_intent` (`NO_INTENT_ROOM`), 696 verts |
-| 02 | `02_faits_retenus.md` | `FACT_STORE`, `load_facts`, section des faits retenus, `ARIA_RULES`, `/faits`, `/oublie N` | ⏳ |
+| 02 | `02_faits_retenus.md` | `FACT_STORE`, `load_facts`, section des faits retenus, `ARIA_RULES`, `/faits`, `/oublie N` | ✅ `/oublie N` surcharge `/oublie` (arbitrage Nico), 713 verts |
 | 03 | `03_run_live.txt` | Nico : retiens, `/faits`, rappel, `test`, question non enregistrée, `/oublie` | ⏳ |
 
 Dette fermée par le sprint (si le run live confirme) : #17 (premier caller de `write_semantic_fact`).
@@ -61,4 +63,10 @@ Dette fermée par le sprint (si le run live confirme) : #17 (premier caller de `
 ## §REPRISE
 
 Tronçon 01 fait (2026-12-09) : sans intent, `write_interaction` écrit dans la room `sans_intent`.
-Trois tests adaptés (ils affirmaient l'absence d'écriture). Prochaine étape : tronçon 02 (`02_faits_retenus.md`), puis run live 03 par Nico.
+Trois tests adaptés (ils affirmaient l'absence d'écriture).
+
+Tronçon 02 fait (2026-12-09) : règle 1e `detect_fact_store` / `extract_fact` (classifieur),
+`FACT_STORE` → `llm_router._store_fact` (`write_semantic_fact(subject="faits")`, rend désormais le doc_id),
+`load_facts`, section `[Faits retenus par Nico]` dans `_rules_block`, 2 règles dans `ARIA_RULES`, `/faits`.
+`/oublie` surchargé selon l'arbitrage de Nico : sans argument = reset de conversation (inchangé), `/oublie N` = `delete_fact`.
+Prochaine étape : run live 03 par Nico (`03_run_live.txt`).

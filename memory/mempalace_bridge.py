@@ -390,6 +390,42 @@ class MempalaceBridge:
         consignes.sort(key=lambda c: c["timestamp"])
         return consignes
 
+    def load_facts(self) -> list[dict]:
+        """
+        Faits retenus par Nico (sprint 77, « retiens X »), triés par timestamp
+        croissant : l'ordre d'enregistrement donne leur numéro.
+        Même lecture que load_consignes, filtrée sur type semantic_fact.
+
+        Returns:
+            liste de {"id", "text", "timestamp"}.
+
+        Raises:
+            RuntimeError : si le bridge a été construit sans get_by_metadata.
+        """
+        if self._get_by_metadata is None:
+            raise RuntimeError(
+                "get_by_metadata callable required for facts; "
+                "inject at construction"
+            )
+
+        from config import config as _config
+
+        where = {"$and": [
+            {"wing": "aria_semantic"},
+            {"type": "semantic_fact"},
+        ]}
+        result = self._get_by_metadata(_config.mempalace_path, where) or {}
+        ids = result.get("ids") or []
+        docs = result.get("documents") or []
+        metas = result.get("metadatas") or []
+
+        facts = [
+            {"id": doc_id, "text": doc or "", "timestamp": (meta or {}).get("timestamp", "")}
+            for doc_id, doc, meta in zip(ids, docs, metas)
+        ]
+        facts.sort(key=lambda f: f["timestamp"])
+        return facts
+
     def load_feedback(self, since: str | None = None) -> list[dict]:
         """
         Messages envoyés par ARIA et leurs retours 👍 / 👎 (sprint 67), triés

@@ -621,7 +621,7 @@ def status_text(status: dict) -> str:
 # L'écriture passe par memory.writer.write_conversation_reset (appelée par
 # le handler) ; rien n'est supprimé, la coupure se fait à la lecture.
 
-COMMANDS["oublie"] = "Repartir d'une conversation vierge"
+COMMANDS["oublie"] = "Repartir d'une conversation vierge (/oublie N : retire le fait N de /faits)"
 
 FORGET_TEXT = "🧹 Conversation oubliée. Les souvenirs restent."
 
@@ -725,6 +725,40 @@ def no_consigne_text(number: str) -> str:
 def consignes_text(consignes: list[dict]) -> str:
     """Liste numérotée dans l'ordre d'enregistrement."""
     return "\n".join(f"{i}. {c['text']}" for i, c in enumerate(consignes, start=1)) or NO_CONSIGNES
+
+
+# =========================================================
+# /faits (sprint 77) — faits retenus par « retiens X »
+# =========================================================
+# Le handler lit via bridge.load_facts ; l'écriture passe par « retiens X »
+# (opération FACT_STORE, llm_router), qui injecte aussi les faits dans chaque prompt.
+
+COMMANDS["faits"] = "Liste des faits retenus (« retiens X »)"
+
+NO_FACTS = "Aucun fait retenu."
+OUBLIE_USAGE = "Syntaxe : /oublie (conversation vierge) · /oublie <N> (retire le fait N, liste : /faits)"
+
+
+def parse_oublie_args(args: list[str]) -> int | None:
+    """Arguments de /oublie N → numéro du fait ; None = autre chose qu'un seul entier."""
+    if len(args) == 1 and args[0].isdigit():
+        return int(args[0])
+    return None
+
+
+def facts_text(facts: list[dict]) -> str:
+    """Liste numérotée et datée, dans l'ordre d'enregistrement."""
+    return "\n".join(
+        f"{i}. ({f['timestamp'][:10]}) {f['text']}" for i, f in enumerate(facts, start=1)
+    ) or NO_FACTS
+
+
+def fact_forgotten_text(number: int, text: str) -> str:
+    return f"🗑️ Fait {number} oublié : « {text} »"
+
+
+def no_fact_text(number: int) -> str:
+    return f"Pas de fait {number}. Liste : /faits"
 
 
 # =========================================================
