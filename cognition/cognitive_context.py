@@ -24,6 +24,7 @@ class CognitiveOperation(Enum):
     WEB_RESEARCH = "web_research"  # recherche autonome (sprint 45)
     CHESS_BOARD_MOVE = "chess_board_move"  # relance « et si X ? » sur position lue en image (sprint 59)
     CHESS_FOLLOWUP = "chess_followup"  # question citant une position d'une partie analysée (sprint 63)
+    FACT_STORE = "fact_store"  # « retiens X » → fait garanti dans aria_semantic (sprint 77)
 
 
 # Préfixe du marqueur de lecture partielle posé par web_router dans le

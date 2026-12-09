@@ -1,0 +1,32 @@
+Sprint 77 — run live (Nico)
+
+0. Redémarrer le service puis suivre les logs (deux terminaux) :
+     sudo systemctl restart aria.service
+     sudo journalctl -u aria -f -o cat
+
+1. Envoyer sur Telegram :
+     code du portail test 4711, retiens le
+   Attendu : « Retenu : « code du portail test 4711 » (fait n° 1). Liste : /faits »
+   Log : fact_store id=semantic_faits_…
+
+2. Envoyer : /faits
+   Attendu : 1. (2026-12-…) code du portail test 4711
+
+3. Envoyer 3 ou 4 messages sur autre chose, puis :
+     quel est le code du portail test ?
+   Attendu : 4711.
+
+4. Envoyer : test
+   Attendu dans les logs : memory_write OK (et plus « memory_write SKIPPED reason=no_intent_resolved »).
+
+5. Question qui ne doit PAS enregistrer :
+     tu te souviens du code du portail ?
+   Attendu : réponse normale (4711), pas de « Retenu ».
+
+6. Envoyer : /oublie 1
+   Attendu : « Oublié : « code du portail test 4711 » ». Puis /faits → « Aucun fait retenu. »
+
+7. Pour de vrai :
+     code de l'échiquier grenoblois 8426, retiens le
+   Puis le lendemain : quel est le code de l'échiquier grenoblois ?
+   Attendu : 8426.

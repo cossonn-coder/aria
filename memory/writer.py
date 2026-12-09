@@ -300,11 +300,12 @@ def write_semantic_fact(
     *,
     source: str = "conversation",
     extra: dict | None = None,
-) -> None:
+) -> str:
     """
     Stocke un fait stable sur l'utilisateur dans aria_semantic.
 
     wing="aria_semantic" et room=subject sont structurels et non overridables.
+    Retourne le doc_id (journalisé par le handler FACT_STORE, sprint 77).
     """
     col = get_collection(config.mempalace_path)
     doc_id = f"semantic_{subject}_{uuid4().hex[:8]}"
@@ -319,6 +320,13 @@ def write_semantic_fact(
     }
     _validate(meta)
     col.upsert(documents=[fact], ids=[doc_id], metadatas=[meta])
+    return doc_id
+
+
+def delete_fact(doc_id: str) -> None:
+    """Supprime un fait retenu (/oublie N, sprint 77)."""
+    col = get_collection(config.mempalace_path)
+    col.delete(ids=[doc_id])
 
 
 # ── Consignes durables (sprint 56, /consigne) ────────────────────────────────

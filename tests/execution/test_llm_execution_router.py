@@ -24,7 +24,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from cognition.cognitive_context import CognitiveOperation
-from execution.routers.llm_router import LLMExecutionRouter
+from execution.routers.llm_router import LLMExecutionRouter, NO_INTENT_ROOM
 from memory.mempalace_bridge import MempalaceBridge
 
 
@@ -177,12 +177,11 @@ def test_write_interaction_called_once_after_resolution(mock_store):
 
 
 @patch("execution.routers.llm_router.write_interaction")
-def test_write_interaction_not_called_without_intent(mock_store):
+def test_write_interaction_without_intent_uses_dedicated_room(mock_store):
     """
     Si intent_engine.apply() retourne None (aucun intent résolu),
-    write_interaction NE doit PAS être appelé.
-
-    Évite d'écrire des interactions orphelines en mémoire.
+    write_interaction est appelé une fois, dans la room dédiée (sprint 77),
+    sans intent_name.
     """
     router, _, intent_engine, _, bridge = make_router()
     intent_engine.apply.return_value = None   # pas d'intent
@@ -195,7 +194,10 @@ def test_write_interaction_not_called_without_intent(mock_store):
 
     router._run_pipeline("message", CognitiveOperation.UNKNOWN, {})
 
-    mock_store.assert_not_called()
+    mock_store.assert_called_once()
+    kwargs = mock_store.call_args.kwargs
+    assert kwargs["intent_id"] == NO_INTENT_ROOM != "general"
+    assert kwargs["intent_name"] is None
 
 
 # ── Tests : robustesse ────────────────────────────────────────────────────────
@@ -314,7 +316,7 @@ def test_conversation_written_without_intent(mock_store, mock_conv):
 
     router._run_pipeline("message", CognitiveOperation.UNKNOWN, {"chat_id": 42})
 
-    mock_store.assert_not_called()
+    mock_store.assert_called_once()
     assert mock_conv.call_count == 2
 
 
@@ -365,7 +367,7 @@ def test_forced_intent_name_bypasses_resolve_and_namer(mock_store, mock_conv, mo
 @patch("execution.routers.llm_router.write_conversation_turn")
 @patch("execution.routers.llm_router.write_interaction")
 def test_namer_aucun_skips_intent(mock_store, mock_conv, mock_namer):
-    """#59 : recall create + namer « aucun » → ni apply ni write_interaction."""
+    """#59 : recall create + namer « aucun » → pas d'apply, épisodique en room dédiée (sprint 77)."""
     router, _, intent_engine, _, bridge = make_router()
     intent_engine.resolve.return_value = (MagicMock(action="create"), None)
     bridge.load_conversation_history.return_value = [
@@ -382,7 +384,8 @@ def test_namer_aucun_skips_intent(mock_store, mock_conv, mock_namer):
 
     assert mock_namer.call_args.kwargs["previous_message"] == "photo d'échiquier"
     intent_engine.apply.assert_not_called()
-    mock_store.assert_not_called()
+    # Sprint 77 : sans intent, l'échange va quand même en room dédiée.
+    assert mock_store.call_args.kwargs["intent_id"] == NO_INTENT_ROOM
     mock_conv.assert_called()
 
 
@@ -424,6 +427,31 @@ def test_context_block_starts_with_rules_and_contains_consigne(mock_store):
 
     assert captured["block"].startswith("[Règles d'Aria — fixées par le code]")
     assert "[Consignes de Nico]\n1. réponds court" in captured["block"]
+
+
+# ── « retiens X » et faits retenus (sprint 77, tronçon 02) ──────────────────
+
+@patch("execution.routers.llm_router.write_conversation_turn")
+@patch("execution.routers.llm_router.write_semantic_fact", return_value="semantic_faits_x")
+def test_fact_store_writes_fact_and_confirms(mock_fact, mock_conv):
+    router, _, _, _, bridge = make_router()
+    bridge.load_facts.return_value = [{"id": "semantic_faits_x", "text": "code 8426", "timestamp": "t"}]
+    router.controller.run = MagicMock()
+
+    out = router.execute({"op_type": "fact_store", "content": "code 8426, retiens le.",
+                          "metadata": {"chat_id": 42}})
+
+    mock_fact.assert_called_once_with("code 8426", subject="faits", source="telegram")
+    assert out == {"text": "Retenu : « code 8426 » (fait n° 1). Liste : /faits"}
+    router.controller.run.assert_not_called()
+    assert mock_conv.call_count == 2
+
+
+def test_rules_block_lists_facts():
+    from execution.routers.llm_router import _rules_block
+    block = _rules_block([], [{"id": "f", "text": "code 8426", "timestamp": "2026-12-09T10:00:00+00:00"}])
+    assert "[Faits retenus par Nico]\n1. (2026-12-09) code 8426" in block
+    assert "[Faits retenus par Nico]" not in _rules_block([], [])
 
 
 # ── Parties fournies au LLM (sprint 56, tronçon 05) ──────────────────────────
