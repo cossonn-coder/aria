@@ -119,7 +119,7 @@ voir `docs/architecture/memory_layers.md`) :
 
 - `aria_episodic` : interactions, images et fiches de parties d'échecs
   (`type=chess_game`, une room `chess_<ouverture>` par ouverture). Actif.
-- `aria_semantic` : faits stables utilisateur. Seul caller prod : consignes `/consigne` (room `consignes`, sprint 56) ; reste de #17 ouvert.
+- `aria_semantic` : faits stables utilisateur. Callers prod : consignes `/consigne` (room `consignes`, sprint 56) et faits « retiens X » (room `faits`, sprint 77, `/faits`, `/oublie N`), injectés en tête de contexte.
 - `aria_classifier` : cache classifier d'opérations. Actif (réparé sprint 5).
 - `aria_conversation` : historique user/assistant par `chat_id`. Actif (sprint 17).
 - `aria_feedback` : un message envoyé par ARIA par fiche, réaction 👍 / 👎 et commentaire (sprint 67).
@@ -169,12 +169,11 @@ techniques se lisent via `git log <tag>~..<tag>` ou `git log
 <tag_précédent>..<tag>`.
 
 ## Backlog en cours
-Sprint 75 clos (tag `sprint-75`) : formule de précision plus raide (c = 0,12), catégorie 📖 Théorie,
-recalcul des fiches par `scripts/recalc_chess_scores.py` (idempotent, service arrêté). Calibrage non
-atteint : écart ≈ 10 pts par partie [n=11 parties], `docs/sprint75/mesures_chesscom.md`.
-Sprints 73-74 : légende chiffrée, `/precision`, `/ouvertures`, `pire`, `/issue`. Sprint 70 : dette 70-1.
+Sprints 76-77 clos le 2026-12-09 (tags `sprint-76`, `sprint-77`) : précision de partie = moyenne arithmétique,
+c = 0,20 ; « retiens X » → fait retenu (`aria_semantic`, room `faits`), échanges sans intent écrits en épisodique
+(room `sans_intent`). Runs live incomplets : dettes 76-5 et 77-3.
 Sprint 63 : live `docs/sprint63/02_run_live.txt` à jouer. Sprint 60 suspendu : `docs/sprint60/00_etat.md`.
-Prochain : **sprint 76**, forme de la formule de précision, dettes dans `docs/sprint76/00_etat.md`.
+Prochain : **sprint 78**, sujet à choisir, dettes dans `docs/sprint78/00_etat.md`.
 État vivant du sprint : `docs/sprintN/00_etat.md` (dès qu'il existe),
 sinon le dernier kickoff. Tableau des dettes : dernier kickoff en date.
 

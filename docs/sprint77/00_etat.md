@@ -1,6 +1,6 @@
 # Sprint 77 — mémoire de faits : « retiens X » durable (dette #17)
 
-**Phase** : B figée le 2026-12-09 (OK de Nico), prêt pour `/sprint-auto sprint 77`.
+**Phase** : clos le 2026-12-09 sur demande de Nico (tag `sprint-77`), run live 03 non joué.
 **Branche** : `feat/sprint77-memoire-faits`, créée depuis `main`. Le sprint 76 reste ouvert sur sa branche, run live en attente.
 **Docs** : `audit_memoire_faits.md`.
 **Origine** : axe 2 de `docs/amelioration/2026-12-09.md` (2 👎 du 2026-12-02).
@@ -49,7 +49,7 @@ Tronçon 03 : run live par Nico.
 |---|---|---|---|
 | 01 | `01_episodique_sans_intent.md` | `llm_router` étape 10 : écriture épisodique sans intent, room dédiée | ✅ room `sans_intent` (`NO_INTENT_ROOM`), 696 verts |
 | 02 | `02_faits_retenus.md` | `FACT_STORE`, `load_facts`, section des faits retenus, `ARIA_RULES`, `/faits`, `/oublie N` | ✅ `/oublie N` surcharge `/oublie` (arbitrage Nico), 713 verts |
-| 03 | `03_run_live.txt` | Nico : retiens, `/faits`, rappel, `test`, question non enregistrée, `/oublie` | ⏳ |
+| 03 | `03_run_live.txt` | Nico : retiens, `/faits`, rappel, `test`, question non enregistrée, `/oublie` | ⏳ non joué à la clôture (dette 77-3) |
 
 Dette fermée par le sprint (si le run live confirme) : #17 (premier caller de `write_semantic_fact`).
 
@@ -69,4 +69,4 @@ Tronçon 02 fait (2026-12-09) : règle 1e `detect_fact_store` / `extract_fact` (
 `FACT_STORE` → `llm_router._store_fact` (`write_semantic_fact(subject="faits")`, rend désormais le doc_id),
 `load_facts`, section `[Faits retenus par Nico]` dans `_rules_block`, 2 règles dans `ARIA_RULES`, `/faits`.
 `/oublie` surchargé selon l'arbitrage de Nico : sans argument = reset de conversation (inchangé), `/oublie N` = `delete_fact`.
-Prochaine étape : run live 03 par Nico (`03_run_live.txt`).
+Clos le 2026-12-09 sur demande de Nico, sans run live : `03_run_live.txt` reste à jouer (dette 77-3), #17 fermée sous cette réserve.
