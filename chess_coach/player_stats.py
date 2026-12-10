@@ -9,11 +9,13 @@
 # Module pur : aucun import mémoire / LLM / exécution.
 
 import json
+import math
 from dataclasses import dataclass
 from types import SimpleNamespace
 
 import chess
 
+from chess_coach.analysis import _CP_CLAMP
 from chess_coach.openings import _table
 from chess_coach.player_model import LABELS, MATE_LABELS, game_opening_group
 from chess_coach.summary import _GRADE_LOSSES, _accuracy, _effective_loss, _game_accuracy
@@ -283,3 +285,55 @@ def endgame_stats(games: list) -> dict:
         "situations": {s: {side: _mean(v) for side, v in sides.items()} for s, sides in wins.items()},
         "themes": {t: {side: _mean(v) for side, v in sides.items()} for t, sides in themes.items()},
     }
+
+
+def _cp(win: float) -> float:
+    """% de gain → centipions (inverse de analysis._win), borné à ±_CP_CLAMP : les % arrondis
+    aux extrêmes (0 ou 100) donneraient l'infini."""
+    x = (win - 50) / 50
+    if abs(x) >= 1:
+        return math.copysign(_CP_CLAMP, x)
+    cp = math.log((1 + x) / (1 - x)) / 0.00368208
+    return max(-_CP_CLAMP, min(_CP_CLAMP, cp))
+
+
+def game_cp(plies: list) -> dict:
+    """Centipions d'une partie par phase, convention échiquéenne : + avantage blancs, − avantage noirs
+    (sprint 78) :
+    "opening" = cp à la sortie d'ouverture − cp de départ (None sans demi-coup d'ouverture) ;
+    "middlegame" = (variation signée de plus grande valeur absolue sur un demi-coup de milieu, move_number) ;
+    "endgame" = cp après le dernier demi-coup − cp à l'entrée en finale. None si la phase manque."""
+    def before(p):
+        return _cp(p.win_before if p.color == "white" else 100 - p.win_before)
+
+    def after(p):
+        return _cp(p.win_after if p.color == "white" else 100 - p.win_after)
+
+    exit_ply = next((p for p in plies if p.phase != "opening"), None)
+    started = bool(plies) and plies[0].phase == "opening"
+    opening = before(exit_ply) - before(plies[0]) if started and exit_ply is not None else None
+    swings = [(after(p) - before(p), p.move_number) for p in plies if p.phase == "middlegame"]
+    middlegame = max(swings, key=lambda s: abs(s[0])) if swings else None
+    first_end = next((p for p in plies if p.phase == "endgame"), None)
+    endgame = after(plies[-1]) - before(first_end) if first_end is not None else None
+    return {"opening": opening, "middlegame": middlegame, "endgame": endgame}
+
+
+def cp_stats(games: list) -> dict:
+    """{phase: Mean} des centipions de game_cp sur les fiches où la valeur existe
+    (milieu : moyenne des variations signées). Les appelants passent des fiches d'une même
+    ouverture et d'une même couleur de Nico : sinon les signes blancs/noirs s'annulent."""
+    values = {phase: [] for phase in _PHASES}
+    for game in games:
+        cp = game_cp(_plies(game))
+        for phase in _PHASES:
+            if cp[phase] is not None:
+                values[phase].append(cp[phase][0] if phase == "middlegame" else cp[phase])
+    return {phase: _mean(v) for phase, v in values.items()}
+
+
+def signed_cp(value: float) -> str:
+    """Centipions affichés en pions à 2 décimales, signe toujours affiché, vrai signe moins :
+    « +0.35 », « −4.20 »."""
+    pawns = round(value / 100, 2)
+    return ("+" if pawns >= 0 else "−") + f"{abs(pawns):.2f}"

@@ -167,16 +167,16 @@ _CADENCE_WORDS = ("rapide", "blitz", "longue")
 
 def parse_period_args(args: list[str]) -> tuple[str, str | None, str | None, bool, bool]:
     """Arguments de /parties et /ouvertures → (requête d'ouverture, période ou None,
-    cadence ou None, details, pire). Les mots de cadence, « details » et « pire » (sprint 74)
-    sont retirés à n'importe quelle place ; puis le dernier mot restant est la période s'il en
-    est une, le reste la requête."""
+    cadence ou None, details, pire). Les mots de période (sprint 78), de cadence, « details » et
+    « pire » (sprint 74) sont retirés à n'importe quelle place (premier mot de période ou de
+    cadence trouvé) ; le reste est la requête."""
     plain = [_plain(arg) for arg in args]
     cadence = next((word for word in plain if word in _CADENCE_WORDS), None)
+    period = next((_PERIOD_WORDS[word] for word in plain if word in _PERIOD_WORDS), None)
     details = "details" in plain
     worst = "pire" in plain
-    words = [arg for arg, word in zip(args, plain) if word not in _CADENCE_WORDS and word not in ("details", "pire")]
-    period = _PERIOD_WORDS.get(_plain(words[-1])) if words else None
-    words = words[:-1] if period else words
+    words = [arg for arg, word in zip(args, plain)
+             if word not in _CADENCE_WORDS and word not in _PERIOD_WORDS and word not in ("details", "pire")]
     return " ".join(words), period, cadence, details, worst
 
 
@@ -633,28 +633,28 @@ FORGET_TEXT = "🧹 Conversation oubliée. Les souvenirs restent."
 # memory.writer.update_chess_game_result ; ce module ne fait que les
 # calculs et les textes, sans LLM.
 
-COMMANDS["issue"] = ("Corrige l'issue ou la cadence d'une partie "
-                     "(/issue <adversaire> victoire|nulle|défaite|rapide|blitz|longue)")
+COMMANDS["issue"] = ("Corrige l'issue et/ou la cadence d'une partie "
+                     "(/issue <adversaire> [victoire|nulle|défaite] [rapide|blitz|longue])")
 
-ISSUE_USAGE = "Syntaxe : /issue <adversaire> victoire|nulle|défaite|rapide|blitz|longue"
+ISSUE_USAGE = "Syntaxe : /issue <adversaire> [victoire|nulle|défaite] [rapide|blitz|longue]"
 
 # Mot accepté (sans accent ni casse, cf. _plain) → outcome de la fiche.
 _ISSUE_WORDS = {"victoire": "win", "nulle": "draw", "defaite": "loss"}
 
 
-def parse_issue_args(args: list[str]) -> tuple[str, str] | None:
-    """Arguments de /issue → (adversaire, outcome ou cadence) ; None si la syntaxe est
-    invalide. Une cadence (rapide|blitz|longue, sprint 74) est rendue telle quelle."""
-    if len(args) != 2:
+def parse_issue_args(args: list[str]) -> tuple[str, str | None, str | None] | None:
+    """Arguments de /issue → (adversaire, outcome ou None, cadence ou None) ; None si la
+    syntaxe est invalide. Sprint 78 : mots d'issue et de cadence à n'importe quelle place,
+    les autres arguments joints forment l'adversaire (noms à espaces permis). Invalide si
+    adversaire vide, aucun mot-clé, ou deux issues (ou deux cadences) différentes."""
+    plain = [_plain(arg) for arg in args]
+    outcomes = {_ISSUE_WORDS[word] for word in plain if word in _ISSUE_WORDS}
+    cadences = {word for word in plain if word in _CADENCE_WORDS}
+    opponent = " ".join(arg for arg, word in zip(args, plain)
+                        if word not in _ISSUE_WORDS and word not in _CADENCE_WORDS)
+    if not opponent or not (outcomes or cadences) or len(outcomes) > 1 or len(cadences) > 1:
         return None
-    word = _plain(args[1])
-    value = word if word in _CADENCE_WORDS else _ISSUE_WORDS.get(word)
-    return (args[0], value) if value else None
-
-
-def is_cadence(value: str) -> bool:
-    """Vrai si la valeur rendue par parse_issue_args est une cadence (pas une issue)."""
-    return value in _CADENCE_WORDS
+    return opponent, next(iter(outcomes), None), next(iter(cadences), None)
 
 
 def latest_game_against(games: list[dict], opponent: str) -> dict | None:
@@ -767,10 +767,12 @@ def no_fact_text(number: int) -> str:
 # Calcul à la lecture par chess_coach.player_stats (rejeu des parties : quelques
 # secondes, le handler appelle precision_text via asyncio.to_thread).
 
-COMMANDS["precision"] = ("Précision vous / adversaires (/precision [ouverture|phase|structure|tactique|finale] "
+COMMANDS["precision"] = ("Précision vous / adversaires (/precision [ouverture|phase|structure|tactique|finale|centipions] "
                          "[nom] [blancs|noirs] [jour|semaine|mois|année|tout] [rapide|blitz|longue])")
 
-PRECISION_AXES = ("ouverture", "phase", "structure", "tactique", "finale")
+PRECISION_AXES = ("ouverture", "phase", "structure", "tactique", "finale", "centipions")
+# Alias d'axe (sprint 78) : « cp » = « centipions ».
+_AXIS_ALIASES = {"cp": "centipions"}
 _COLOR_WORDS = {"blancs": "white", "noirs": "black"}
 # Seuil d'effectif (Nico, lot 2) : en dessous, la ligne est masquée et comptée.
 PRECISION_MIN_N = 5
@@ -791,8 +793,8 @@ def parse_precision_args(args: list[str]) -> tuple[str | None, str, str | None, 
     worst = any(_plain(a) == "pire" for a in args)
     args = [a for a in args if _plain(a) != "pire"]
     axis = None if worst else "ouverture"
-    if args and _plain(args[0]) in PRECISION_AXES:
-        axis, args = _plain(args[0]), args[1:]
+    if args and _AXIS_ALIASES.get(_plain(args[0]), _plain(args[0])) in PRECISION_AXES:
+        axis, args = _AXIS_ALIASES.get(_plain(args[0]), _plain(args[0])), args[1:]
     color = next((_COLOR_WORDS[_plain(a)] for a in args if _plain(a) in _COLOR_WORDS), None)
     args = [a for a in args if _plain(a) not in _COLOR_WORDS]
     query, period, cadence, _, _ = parse_period_args(args)
@@ -827,6 +829,30 @@ def _rows_text(rows: list, unit: str, precision: bool = True) -> list[str]:
     shown = [r for r in rows if r[1].n >= PRECISION_MIN_N]
     lines = [_you_peers_line(label, you, peers, unit, precision) for label, you, peers in shown]
     return lines + _masked_line(len(rows) - len(shown))
+
+
+# Libellés de l'axe centipions (sprint 78), ordre des phases.
+_CP_LABELS = {"opening": "ouverture", "middlegame": "milieu", "endgame": "finale"}
+
+
+def _cp_lines(games: list[dict]) -> list[str]:
+    """/precision centipions : une ligne par (ouverture, couleur de Nico), pions moyens par phase
+    (+ blancs, − noirs ; ni adv., ni écart, ni note) ; lignes de moins de PRECISION_MIN_N parties
+    masquées et comptées, fiches sans ouverture ignorées."""
+    by_key = {}
+    for game in games:
+        if game.get("opening"):
+            by_key.setdefault((game_opening_group(game), game["nico_color"]), []).append(game)
+    lines, masked = [], 0
+    for (group, color), rows in sorted(by_key.items()):
+        if len(rows) < PRECISION_MIN_N:
+            masked += 1
+            continue
+        stats = player_stats.cp_stats(rows)
+        phases = " · ".join(f"{label} {player_stats.signed_cp(stats[k].value) if stats[k].value is not None else '—'}"
+                            for k, label in _CP_LABELS.items())
+        lines.append(f"{group} ({_COLOR_FR[color]}) : {phases} {_count(len(rows), 'partie')}")
+    return (lines + _masked_line(masked)) or [NO_PRECISION_GAMES]
 
 
 def _tactic_lines(themes: list) -> list[str]:
@@ -935,6 +961,9 @@ def precision_text(games: list[dict], axis: str | None = "ouverture", query: str
         return "\n".join(_rows_text(ordered(_phase_rows(games)), "coup")) or NO_PRECISION_GAMES
     if axis == "structure":
         return "\n".join(_rows_text(ordered(_structure_rows(games)), "coup")) or NO_PRECISION_GAMES
+    if axis == "centipions":
+        # « pire » ignoré : même sortie (kickoff sprint 78).
+        return "\n".join(_cp_lines(games))
     if axis == "tactique":
         themes = player_stats.tactic_stats(games)
         if worst:

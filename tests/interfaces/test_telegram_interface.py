@@ -366,6 +366,28 @@ async def test_oublie_n_deletes_fact(monkeypatch):
     assert text == "🗑️ Fait 2 oublié : « code 8426 »"
 
 
+@pytest.mark.asyncio
+async def test_issue_cadence_and_outcome_same_game(monkeypatch):
+    """Sprint 78 : /issue X longue défaite corrige cadence et issue de la même fiche."""
+    cadences, results = [], []
+    monkeypatch.setattr(telegram_interface, "update_chess_game_cadence", lambda *a: cadences.append(a))
+    monkeypatch.setattr(telegram_interface, "update_chess_game_result", lambda *a: results.append(a))
+    iface = TelegramInterface(kernel=MagicMock(), token="x")
+    iface.app = MagicMock()
+    iface.app.bot.send_message = AsyncMock()
+    iface.bridge = MagicMock()
+    iface.bridge.load_chess_games.return_value = [
+        {"id": "g1", "opponent": "GianLuca", "date": "2026.12.08", "nico_color": "white"},
+    ]
+
+    await iface._cmd_issue(_command_update(chat_id=42), MagicMock(args=["GianLuca", "longue", "défaite"]))
+
+    assert cadences == [("g1", "longue")] and results == [("g1", "0-1", "loss")]
+    text = iface.app.bot.send_message.await_args.kwargs["text"]
+    assert text == ("✅ Cadence corrigée : contre GianLuca (2026-12-08) → longue.\n"
+                    "✅ Issue corrigée : contre GianLuca (2026-12-08) → défaite.")
+
+
 # ── Sprint 42 : aiguillage des documents reçus ──────────────────────────────
 
 def _document_update(file_name, mime_type, data, file_size=None, caption=None):

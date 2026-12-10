@@ -297,6 +297,11 @@ def summarize(analysis: GameAnalysis) -> dict:
         "opening_line": " ".join(p.san for p in plies[:_OPENING_PLIES]),
         "n_plies": len(plies),
     }
+    # Sprint 78 : cadence déclarée sur l'échiquier ARIA (en-tête [Cadence]), même champ que
+    # /issue ; clé absente si l'en-tête manque ou n'est pas une cadence connue.
+    cadence = _header(headers, "Cadence").lower()
+    if cadence in ("rapide", "blitz", "longue"):
+        summary["cadence"] = cadence
 
     summary.update(_scores(plies, color))
     summary["nico_moves"] = len(nico)

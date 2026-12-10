@@ -85,6 +85,19 @@ def test_position_setup_keeps_header_opening_without_detection():
     assert s["opening"] == "Dutch-Defense" and s["opening_group"] is None and s["eco"] == ""
 
 
+def test_cadence_header_sets_cadence_field(no_detection):
+    # Sprint 78 : en-tête [Cadence] de l'échiquier ARIA → champ `cadence` ; absent sinon.
+    plies = [_ply(0, 1, "white", "e4", "e2e4", "best", 0.0, 50.0, None)]
+    headers = {"White": "Nico", "Black": "Ami", "Result": "1-0"}
+    with_cadence = GameAnalysis(headers={**headers, "Cadence": "longue"}, nico_color="white",
+                                color_source="header", plies=plies, critical=[])
+    without = GameAnalysis(headers=headers, nico_color="white", color_source="header",
+                           plies=plies, critical=[])
+
+    assert summarize(with_cadence)["cadence"] == "longue"
+    assert "cadence" not in summarize(without)
+
+
 def test_accuracy_arithmetic_and_worst_move(no_detection):
     # Nico (blancs) : 9 coups propres (perte 2) et une gaffe de 80 pts au coup 9.
     plies = []

@@ -37,6 +37,7 @@ from chess_coach.level import accuracy_rank, category
 from chess_coach.live import trapping_replies
 from chess_coach.openings import opening_room
 from chess_coach.player_model import LABELS, MATE_LABELS, build_profile, game_opening_group
+from chess_coach.player_stats import cp_stats, game_cp, signed_cp
 from chess_coach.render import (ALT_ARROW, CURVE_BEST, CURVE_CORRECT, CURVE_NEUTRAL, TRAP_ARROW, error_arrow,
                                 render_curve, render_position)
 from chess_coach.structure import structure_line
@@ -1096,18 +1097,61 @@ _AXES_FR = {"opening": "Ouverture", "tactics": "Tactique", "strategy": "Stratég
 _GRADE_MARK = {key: label.split()[0] for key, label in _COUNT_LINES}
 
 
-def _curve_caption(title: str, url: str | None, summary: dict, analysis) -> str:
+def _outcome_line(summary: dict) -> str:
+    """Ligne d'issue du point de vue de Nico (sprint 78) : « 🏁 Victoire (1-0) » ;
+    résultat entre parenthèses omis s'il est vide ou « * »."""
+    text = _OUTCOME_FR[summary["outcome"]].capitalize()
+    result = summary["result"]
+    return f"🏁 {text} ({result})" if result and result != "*" else f"🏁 {text}"
+
+
+# Libellés de la ligne 📊 (sprint 78), ordre des phases.
+_CP_PHASES_FR = {"opening": "ouverture", "middlegame": "milieu", "endgame": "finale"}
+
+
+def _cp_line(analysis, summary: dict, games: list | None) -> str | None:
+    """Ligne 📊 (sprint 78) : pions de la partie par phase (+ blancs, − noirs), et moyenne sur les
+    fiches de même ouverture et même couleur de Nico (« (moy. …) » omis sans ouverture, sans fiches
+    ou sans moyenne). Phase absente : segment omis ; aucune phase : None."""
+    values = game_cp(analysis.plies)
+    means = {}
+    if games is not None and summary["opening"]:
+        group, color = game_opening_group(summary), summary["nico_color"]
+        means = cp_stats([g for g in games if g.get("opening") and g.get("nico_color") == color
+                          and game_opening_group(g) == group])
+    segments = []
+    for phase, label in _CP_PHASES_FR.items():
+        value = values[phase]
+        if value is None:
+            continue
+        if phase == "middlegame":
+            value, move = value
+            segment = f"{label} {signed_cp(value)} au coup {move}"
+        else:
+            segment = f"{label} {signed_cp(value)}"
+        mean = means.get(phase)
+        if mean is not None and mean.value is not None:
+            segment += f" (moy. {signed_cp(mean.value)})"
+        segments.append(segment)
+    return "📊 pions : " + " · ".join(segments) if segments else None
+
+
+def _curve_caption(title: str, url: str | None, summary: dict, analysis, games: list | None = None) -> str:
     """
     Légende de la courbe, seule image envoyée (sprint 71). Sprint 73 : que des chiffres,
-    le texte du LLM reste dans l'échiquier. Titre et nombre de coups, précision des deux
-    camps, coups par catégorie « toi · adversaire », notes de Nico par axe (icône de
-    catégorie de coup), puis la ligne du
+    le texte du LLM reste dans l'échiquier. Titre et nombre de coups, issue (sprint 78), précision des deux
+    camps, pions par phase (ligne 📊, sprint 78, moyennes sur `games` de même ouverture et couleur), coups par catégorie
+    « toi · adversaire », notes de Nico par axe (icône de catégorie de coup), puis la ligne du
     lien vers l'échiquier si `url` est connue.
     """
     color = analysis.nico_color
     opponent = "black" if color == "white" else "white"
     nico, opp = move_counts(analysis.plies, color), move_counts(analysis.plies, opponent)
-    lines = [f"{title} — {analysis.plies[-1].move_number} coups"] + _accuracy_lines(summary)
+    lines = [f"{title} — {analysis.plies[-1].move_number} coups", _outcome_line(summary)]
+    lines += _accuracy_lines(summary)
+    cp_line = _cp_line(analysis, summary, games)
+    if cp_line:
+        lines.append(cp_line)
     lines.append("toi · adversaire")
     lines += [f"{label} {nico[key]} · {opp[key]}" for key, label in _COUNT_LINES]
     grades = axis_grades(analysis.plies, color)
@@ -1648,7 +1692,7 @@ class ChessExecutionRouter(BaseRouter):
         # Telegram ne reçoit que la courbe : titre, bilan chiffré et lien vers l'échiquier en légende.
         url = (f"https://t.me/{config.bot_username}?startapp={game_hash}"
                if written and config.bot_username else None)
-        caption = _curve_caption(title, url, summary, analysis)
+        caption = _curve_caption(title, url, summary, analysis, games)
         return {"text": "", "images": [{"path": str(curve_path), "caption": caption}]}
 
     def _build_enriched(self, analysis, message: str, anchor: str, summary: dict,

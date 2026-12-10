@@ -1,0 +1,31 @@
+Sprint 78 — run live (Nico)
+
+0. Redémarrer le service puis suivre les logs (deux terminaux) :
+     sudo systemctl restart aria.service
+     sudo journalctl -u aria -f -o cat
+
+1. Échiquier ARIA (Mini App) : « Nouvelle partie », jouer quelques coups à la main
+   (ex. 1.e4 e5 2.Cf3 Cc6 3.Fc4 Fc5), noms Blancs = Nico, Noirs = TestLive,
+   cocher « gagne » à côté des Noirs, Cadence = longue, « Envoyer à ARIA ».
+   Attendu dans le bilan sous la courbe :
+     🏁 Défaite (0-1)
+     📊 cp : ouverture … (moy. …)   (segments milieu / finale absents sur une partie si courte)
+   Logs : chess_game_write OK
+
+2. Envoyer : /parties longue
+   Attendu : la partie contre TestLive apparaît.
+
+3. Envoyer : /issue TestLive victoire rapide
+   Attendu : deux lignes « ✅ Cadence corrigée … → rapide. » et « ✅ Issue corrigée … → victoire. »
+   Logs : meta_issue doc_id=… cadence=rapide  puis  meta_issue doc_id=… outcome=win
+
+4. Envoyer : /parties semaine rapide
+   Attendu : la partie TestLive listée (période placée avant, reconnue).
+
+5. Envoyer : /precision centipions
+   Attendu : trois lignes « Sortie d'ouverture / Plus gros swing du milieu / Variation en finale » avec [N parties].
+   Puis : /precision cp longue noirs   → même format, filtré.
+
+6. Une vraie partie (PGN chess.com) : vérifier la ligne 🏁 et la ligne 📊 complète (3 segments).
+
+Nettoyage : la fiche TestLive reste en base ; à supprimer si gênante (dette, pas de commande dédiée).

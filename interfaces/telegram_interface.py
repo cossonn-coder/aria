@@ -618,29 +618,32 @@ class TelegramInterface(BaseInterface):
         await self._deliver(chat_id, meta_commands.fact_forgotten_text(number, fact["text"]))
 
     async def _cmd_issue(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Corrige result / outcome, ou la cadence (sprint 74), de la fiche la plus récente
-        contre l'adversaire nommé."""
+        """Corrige result / outcome et/ou la cadence (sprint 74, les deux en un appel au
+        sprint 78) de la fiche la plus récente contre l'adversaire nommé."""
         log.info("meta_command name=issue")
         chat_id = update.effective_chat.id
         parsed = meta_commands.parse_issue_args(context.args or [])
         if parsed is None:
             await self._deliver(chat_id, meta_commands.ISSUE_USAGE)
             return
-        opponent, outcome = parsed
+        opponent, outcome, cadence = parsed
         games = await asyncio.to_thread(self.bridge.load_chess_games)
         game = meta_commands.latest_game_against(games, opponent)
         if game is None:
             await self._deliver(chat_id, meta_commands.no_game_against_text(opponent))
             return
-        if meta_commands.is_cadence(outcome):
-            await asyncio.to_thread(update_chess_game_cadence, game["id"], outcome)
-            log.info("meta_issue doc_id=%s cadence=%s", game["id"], outcome)
-            await self._deliver(chat_id, meta_commands.cadence_text(game, outcome))
-            return
-        result = meta_commands.result_for(outcome, game["nico_color"])
-        await asyncio.to_thread(update_chess_game_result, game["id"], result, outcome)
-        log.info("meta_issue doc_id=%s outcome=%s", game["id"], outcome)
-        await self._deliver(chat_id, meta_commands.issue_text(game, outcome))
+        # Sprint 78 : les deux corrections en un appel, sur la même fiche.
+        lines = []
+        if cadence:
+            await asyncio.to_thread(update_chess_game_cadence, game["id"], cadence)
+            log.info("meta_issue doc_id=%s cadence=%s", game["id"], cadence)
+            lines.append(meta_commands.cadence_text(game, cadence))
+        if outcome:
+            result = meta_commands.result_for(outcome, game["nico_color"])
+            await asyncio.to_thread(update_chess_game_result, game["id"], result, outcome)
+            log.info("meta_issue doc_id=%s outcome=%s", game["id"], outcome)
+            lines.append(meta_commands.issue_text(game, outcome))
+        await self._deliver(chat_id, "\n".join(lines))
 
     async def _cmd_consigne(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Ajoute une consigne durable, ou retire la N-ième de /consignes."""

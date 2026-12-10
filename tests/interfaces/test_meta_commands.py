@@ -283,7 +283,7 @@ def test_issue_picks_latest_game_and_computes_result():
         {"id": "b", "opponent": "tailor4321", "date": "2026.11.11", "nico_color": "black"},
         {"id": "c", "opponent": "Autre", "date": "2026.11.12", "nico_color": "white"},
     ]
-    opponent, outcome = meta_commands.parse_issue_args(["TAILOR4321", "Victoire"])
+    opponent, outcome, _ = meta_commands.parse_issue_args(["TAILOR4321", "Victoire"])
     game = meta_commands.latest_game_against(games, opponent)
     assert game["id"] == "b"
     assert (outcome, meta_commands.result_for(outcome, game["nico_color"])) == ("win", "0-1")
@@ -296,6 +296,19 @@ def test_issue_no_game_and_bad_args():
     assert meta_commands.no_game_against_text("Inconnu") == "Aucune partie contre Inconnu."
     assert meta_commands.parse_issue_args(["Tailor4321"]) is None
     assert meta_commands.parse_issue_args(["Tailor4321", "gain"]) is None
+    assert meta_commands.parse_issue_args(["victoire", "defaite", "x"]) is None
+
+
+def test_issue_several_keywords_any_order():
+    """Sprint 78 : issue et cadence ensemble, à n'importe quelle place."""
+    assert meta_commands.parse_issue_args(["GianLuca", "longue", "défaite"]) == ("GianLuca", "loss", "longue")
+    assert meta_commands.parse_issue_args(["défaite", "GianLuca"]) == ("GianLuca", "loss", None)
+    assert meta_commands.parse_issue_args(["GianLuca"]) is None
+
+
+def test_parse_period_args_period_anywhere():
+    """Sprint 78 : la période est reconnue à n'importe quelle place."""
+    assert meta_commands.parse_period_args(["semaine", "sicilienne"]) == ("sicilienne", "week", None, False, False)
 
 
 # ── /consigne, /consignes (sprint 56, tronçon 04) ────────────────────────────
@@ -378,9 +391,8 @@ def test_game_cadence_long_and_filter_prefers_field():
 
 
 def test_issue_cadence_word():
-    opponent, value = meta_commands.parse_issue_args(["Jonathan", "Longue"])
-    assert (opponent, value, meta_commands.is_cadence(value)) == ("Jonathan", "longue", True)
-    assert not meta_commands.is_cadence(meta_commands.parse_issue_args(["x", "nulle"])[1])
+    assert meta_commands.parse_issue_args(["Jonathan", "Longue"]) == ("Jonathan", None, "longue")
+    assert meta_commands.parse_issue_args(["x", "nulle"]) == ("x", "draw", None)
     game = {"opponent": "Jonathan", "date": "2026.12.02"}
     assert meta_commands.cadence_text(game, "longue") == "✅ Cadence corrigée : contre Jonathan (2026-12-02) → longue."
 
@@ -441,6 +453,24 @@ def test_precision_endgame_axis():
     assert lines[-3:] == ["Dame : 🎯 100,0 % [15 coups] · adv. 100,0 % · écart +0,0 · 🔵",
                           "Générale : 🎯 100,0 % [15 coups] · adv. 100,0 % · écart +0,0 · 🔵",
                           "3 lignes masquées (moins de 5)"]
+
+
+def _cp_game():
+    """Nico blancs, ouverture 50 → 75 %, milieu chute 75 → 25 % au coup 2, finale 25 → 50 %."""
+    rows = [("white", "opening", 50, 50), ("black", "opening", 50, 50),
+            ("white", "middlegame", 75, 25), ("black", "middlegame", 75, 75),
+            ("white", "endgame", 25, 50), ("black", "endgame", 50, 50)]
+    plies = [{"color": c, "move_number": i // 2 + 1, "uci": "0000", "phase": ph, "win_before": wb,
+              "win_after": wa, "loss": 0.0, "quality": "best"} for i, (c, ph, wb, wa) in enumerate(rows)]
+    return {"opening": "x", "opening_group": "Dutch Defense", "nico_color": "white", "outcome": "win",
+            "accuracy": 80.0, "plies_json": json.dumps(plies)}
+
+
+def test_precision_centipions_axis():
+    """Sprint 78 : axe centipions (alias cp), une ligne par ouverture et couleur, en pions, + blancs / − noirs."""
+    assert meta_commands.parse_precision_args(["cp"])[0] == "centipions"
+    lines = meta_commands.precision_text([_cp_game() for _ in range(5)], axis="centipions").splitlines()
+    assert lines == ["Dutch Defense (blancs) : ouverture +2.98 · milieu −5.97 · finale +2.98 [5 parties]"]
 
 
 # ── Sprint 74 : option « pire » ──────────────────────────────────────────────

@@ -188,7 +188,11 @@
     <label>Elo noirs <input id="elo-black" type="number" value="1300" min="400" max="3000" step="50"></label>
     <label>Je joue <select id="playing"><option value="">aucun</option><option value="white">blancs</option><option value="black">noirs</option></select></label>
     <label>Blancs <input id="name-white" type="text"></label>
+    <label>gagne <input id="win-white" class="result" type="checkbox"></label>
     <label>Noirs <input id="name-black" type="text"></label>
+    <label>gagne <input id="win-black" class="result" type="checkbox"></label>
+    <label>nulle <input id="draw" class="result" type="checkbox"></label>
+    <label>Cadence <select id="cadence"><option value="">—</option><option value="rapide">rapide</option><option value="blitz">blitz</option><option value="longue">longue</option></select></label>
     <button id="export">Exporter PGN</button>
     <button id="send">Envoyer à ARIA</button>
     <div id="pgn-status"></div>
@@ -1142,6 +1146,12 @@ function exportPgn() {
     headers.Result = board.isCheckmate() ? (board.turn() === "w" ? "0-1" : "1-0")
       : board.isGameOver() ? "1/2-1/2" : "*";
   }
+  // Sprint 78 : issue déclarée (case gagne / nulle), prioritaire sur la règle ci-dessus ;
+  // cadence déclarée → en-tête [Cadence], lue par summarize (champ `cadence` de la fiche).
+  if ($("win-white").checked) headers.Result = "1-0";
+  if ($("win-black").checked) headers.Result = "0-1";
+  if ($("draw").checked) headers.Result = "1/2-1/2";
+  if ($("cadence").value) headers.Cadence = $("cadence").value;
   const today = new Date();
   const pad = (n) => String(n).padStart(2, "0");
   headers.Date = `${today.getFullYear()}.${pad(today.getMonth() + 1)}.${pad(today.getDate())}`;
@@ -1446,8 +1456,15 @@ if (TOUCH) {
   $("analysis").addEventListener("mouseleave", () => $("replies").classList.remove("visible"));
 }
 
+// Cases d'issue exclusives (sprint 78) : en cocher une décoche les deux autres.
+for (const box of document.querySelectorAll("input.result")) {
+  box.addEventListener("change", () => {
+    if (box.checked) for (const other of document.querySelectorAll("input.result")) other.checked = other === box;
+  });
+}
 $("new").addEventListener("click", () => {
   endExercise();
+  for (const box of document.querySelectorAll("input.result")) box.checked = false;
   $("exercise").replaceChildren();
   $("pgn").value = "";
   chess.reset();
