@@ -8,7 +8,7 @@
 |---|---|---|
 | 01 | `01_bilan_et_liste.md` : 🏁 « Défaite au temps », `/parties temps` (liste + bilan) | ✅ |
 | 02 | `02_coups_lents.md` : `clock.slow_moves`, bloc ⏱️ sous la liste | ✅ |
-| 04 | `04_partie_sans_coup.md` : partie sans aucun coup refusée à l'import (avant le run live) | ⏳ |
+| 04 | `04_partie_sans_coup.md` : partie sans aucun coup refusée à l'import (avant le run live) | ✅ |
 | 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
 
 ## Sujet (Nico, 2026-12-10)
@@ -44,7 +44,12 @@ Tronçon 01 fait (726 tests verts) : `_outcome_line` dit « au temps », `parse_
 Tronçon 02 fait (728 tests verts) : `clock.slow_moves(games)` (clés absentes des fiches anciennes = None),
 bloc ⏱️ de `time_losses_text` entre la liste et le bilan, encadré de lignes vides. Écart de comptage à arbitrer :
 `second_gap` entre 5 et 15 n'est compté ni « un seul coup » ni « plusieurs » ni « inconnu » (kickoff suivi à la
-lettre), la ligne ne somme donc pas au total. Prochaine étape : run live par Nico (`03_run_live.txt`).
+lettre), la ligne ne somme donc pas au total (réglé ensuite par le 4e libellé « très bon coup »).
+Tronçon 04 fait (730 tests verts) : `_empty_game(text)` dans `chess_router` (lignes = en-têtes `[…]` + résultat
+seulement), testé avant le hash dans `execute` (texte « Partie sans aucun coup : rien à analyser, non enregistrée. »)
+et par partie dans `_execute_many` (« Partie k — sans aucun coup, ignorée »). Écart au kickoff : `parse_pgn` rend
+None sans coup, `_pgn_length` == 0 n'était donc jamais atteignable (la partie vide partait en « PGN illisible » + LLM).
+Prochaine étape : run live par Nico (`03_run_live.txt`).
 
 ## Dettes ouvertes par le sprint 78
 

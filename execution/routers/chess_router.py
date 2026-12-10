@@ -1240,6 +1240,17 @@ def _pgn_length(text: str) -> int:
     return sum(1 for _ in parse_pgn(text).mainline_moves())
 
 
+def _empty_game(text: str) -> bool:
+    """Sprint 79 : PGN fait d'en-têtes et d'un résultat, sans aucun demi-coup.
+    parse_pgn rend None dans ce cas comme pour un PGN illisible : on distingue
+    ici sur les lignes (même nettoyage), à partir du premier en-tête."""
+    lines = [line.strip() for line in text.splitlines()]
+    start = next((i for i, line in enumerate(lines) if line.startswith("[")), None)
+    return start is not None and all(
+        not line or (line.startswith("[") and line.endswith("]")) or line in ("1-0", "0-1", "1/2-1/2", "*")
+        for line in lines[start:])
+
+
 def _fiche_without_clock(fiche: dict) -> bool:
     """Fiche dont aucun demi-coup n'a d'horloge (PGN envoyé sans `%clk`).
     Fiche sans demi-coups (marqueur de doublon interne) → False : pas de réanalyse."""
@@ -1384,6 +1395,11 @@ class ChessExecutionRouter(BaseRouter):
         if len(games) > 1:
             return self._execute_many(games, metadata)
 
+        # Sprint 79 : partie sans aucun coup, ni analyse, ni fiche, ni appel LLM.
+        if _empty_game(message):
+            log.info("chess_router empty game")
+            return {"text": "Partie sans aucun coup : rien à analyser, non enregistrée."}
+
         game_hash = _pgn_hash(message)
         fiches = self._known_games()
         known = fiches.get(f"chess_game_{game_hash}")
@@ -1517,6 +1533,10 @@ class ChessExecutionRouter(BaseRouter):
         texts, images, ok = [], [], 0
         known = self._known_games()
         for k, game in enumerate(games, 1):
+            if _empty_game(game):
+                log.info("chess_router empty game game=%d", k)
+                texts.append(f"Partie {k} — sans aucun coup, ignorée")
+                continue
             game_hash = _pgn_hash(game)
             fiche = known.get(f"chess_game_{game_hash}")
             timestamp, replaces = None, None

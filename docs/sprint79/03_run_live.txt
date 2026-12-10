@@ -18,6 +18,18 @@ Logs : sudo journalctl -u aria -f -o cat
 4. (dette 78-2) /precision cp milieu
    Attendu : lignes « ouverture (couleur) : fin … · ouverture … · milieu … · finale … [n parties] », triées sur le milieu.
 
+5. (tronçon 04) Coller la partie sans coup ci-dessous.
+   Attendu : « Partie sans aucun coup : rien à analyser, non enregistrée. » ; log « chess_router empty game », aucun chess_game_write.
+
+[Event "Live Chess"]
+[Site "Chess.com"]
+[White "BaguetteCopter"]
+[Black "test"]
+[Result "0-1"]
+[Termination "test won by abandonment"]
+
+0-1
+
 PGN de secours (déjà en base) :
 [Event "Live Chess"]
 [Site "Chess.com"]
