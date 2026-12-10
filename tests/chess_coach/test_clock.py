@@ -6,7 +6,7 @@
 import json
 
 from chess_coach.analysis import PlyAnalysis
-from chess_coach.clock import long_thinks, move_times, slow_moves, time_line, verdict
+from chess_coach.clock import long_thinks, move_times, slow_line, slow_moves, time_line, verdict
 
 _FEN = "8/8/8/4k3/8/8/1P6/4K3 w - - 0 1"
 
@@ -69,3 +69,11 @@ def test_slow_moves():
     assert (s["one"], s["good"], s["several"], s["no_gap"]) == (1, 1, 1, 0)
     assert (s["easy"], s["hard"], s["other"]) == (1, 1, 1)
     assert s["simple"] == 1
+
+
+def test_slow_line():
+    # Sprint 80 : tous les coups lents de Nico (blancs), le coup lent adverse (ply 3, 30 s) est ignoré.
+    plies = [_ply(0, 570), _ply(1, 590), _ply(2, 545), _ply(3, 560), _ply(4, 540)]
+    assert slow_line(plies, move_times(plies, "600"), "white") == "⏱️ 2 coups lents (≥ 20 s) : 1.b3 30 s, 2.b3 25 s"
+    no_clock = [_ply(0, None), _ply(1, None)]
+    assert slow_line(no_clock, move_times(no_clock, "600"), "white") is None

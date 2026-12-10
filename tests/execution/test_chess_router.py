@@ -3,6 +3,7 @@
 # Tests du ChessExecutionRouter (sprint 26, tronçon 02) — analyse et rendu
 # monkeypatchés : pas de Stockfish, pas de Pillow.
 
+import dataclasses
 import hashlib
 import json
 from types import SimpleNamespace
@@ -1357,6 +1358,19 @@ def test_curve_caption_outcome_line():
                             plies=[_ply(1, 17, "Ng4+", "d6", "d7d6")], critical=[])
     caption = chess_router_mod._curve_caption("Partie contre Ami", None, summary, analysis)
     assert caption.split("\n")[:2] == ["Partie contre Ami — 17 coups", "🏁 Victoire (1-0)"]
+
+
+def test_curve_caption_slow_line():
+    """Sprint 80 : ligne ⏱️ des coups lents de Nico juste après la ligne 🎯."""
+    summary = {"outcome": "win", "result": "0-1", "accuracy": 80.0, "accuracy_opponent": None,
+               "elo_nico": None, "time_control": "600"}
+    first = dataclasses.replace(_ply(1, 1, "a6", "a6", "a7a6"), clock=570.0)
+    second = dataclasses.replace(_ply(3, 2, "a5", "a5", "a7a6"), clock=560.0)
+    analysis = GameAnalysis(headers={}, nico_color="black", color_source="header",
+                            plies=[first, second], critical=[])
+    lines = chess_router_mod._curve_caption("Partie contre Ami", None, summary, analysis).split("\n")
+    assert lines[2].startswith("🎯 Précision : toi 80 %")
+    assert lines[3] == "⏱️ 1 coup lent (≥ 20 s) : 1...a6 30 s"
 
 
 def test_outcome_line_lost_on_time():

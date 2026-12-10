@@ -6,7 +6,7 @@
 ## Carte des tronçons
 | # | Tronçon | État |
 |---|---|---|
-| 01 | `01_legende_coups_lents.md` : ligne ⏱️ des coups lents dans la légende Telegram | ⏳ |
+| 01 | `01_legende_coups_lents.md` : ligne ⏱️ des coups lents dans la légende Telegram | ✅ |
 | 02 | `02_echiquier_coups_lents.md` : repère ⏱️ cliquable dans la liste des coups de l'échiquier | ⏳ |
 | 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
 
@@ -25,7 +25,9 @@ Motif : du mal à trouver un coup potable sous pression du temps et de l'avantag
 (aucune)
 
 ## §REPRISE
-Conception figée (OK Nico 2026-12-10). Prochaine étape : `/sprint-auto sprint 80`.
+Conception figée (OK Nico 2026-12-10).
+Tronçon 01 ✅ (2026-12-10) : `slow_line` dans `chess_coach/clock.py`, appelée par `_curve_caption` après les
+lignes 🎯 ; temps via `summary.get("time_control")`. pytest 733 verts. Prochaine étape : tronçon 02 (échiquier).
 
 ## Dettes ouvertes par le sprint 79
 
