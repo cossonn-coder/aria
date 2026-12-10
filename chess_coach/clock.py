@@ -8,6 +8,9 @@
 # dotée d'un verdict factuel (écart au 2e coup, perte, difficulté Maia).
 # Module pur : fonctions sur des PlyAnalysis, aucun import mémoire / LLM.
 
+import json
+from types import SimpleNamespace
+
 _LONG_MIN = 20
 _LONG_MAX = 3
 # Difficulté Maia relative à l'Elo de Nico : à sa portée / difficile pour son niveau.
@@ -69,6 +72,47 @@ def verdict(p, elo: int | None) -> str:
     if conclusion:
         text = f"{text} : {conclusion}" if text else conclusion
     return text
+
+
+def slow_moves(games: list[dict]) -> dict:
+    """Coups de Nico à ≥ _LONG_MIN s sur les fiches reçues (sprint 79) : effectifs et temps
+    moyen par phase, écart au 2e coup (un seul coup ≥ 15 / très bon coup 5-15 / plusieurs < 5 / sans second_gap), difficulté
+    Maia vs elo_nico (mêmes marges que verdict), « un coup simple suffisait », parties avec pendule.
+    Les clés absentes des fiches anciennes (clock, second_gap, difficulty) valent None."""
+    result = {"games": 0, "count": 0, "phases": {}, "one": 0, "good": 0, "several": 0, "no_gap": 0,
+              "easy": 0, "hard": 0, "other": 0, "simple": 0}
+    for game in games:
+        plies = [SimpleNamespace(**{"clock": None, "second_gap": None, "difficulty": None, **p})
+                 for p in json.loads(game.get("plies_json") or "[]")]
+        if all(p.clock is None for p in plies):
+            continue
+        result["games"] += 1
+        elo = game.get("elo_nico")
+        for p, t in zip(plies, move_times(plies, game.get("time_control"))):
+            if p.color != game["nico_color"] or t is None or t < _LONG_MIN:
+                continue
+            result["count"] += 1
+            result["phases"].setdefault(p.phase, []).append(t)
+            if p.second_gap is None:
+                result["no_gap"] += 1
+            elif p.second_gap < 5:
+                result["several"] += 1
+            elif p.second_gap >= 15:
+                result["one"] += 1
+            else:
+                # Entre 5 et 15 : un meilleur coup net, mais le 2e ne perd pas la partie.
+                result["good"] += 1
+            if p.difficulty is not None and elo is not None and p.difficulty <= elo + _EASY_MARGIN:
+                result["easy"] += 1
+            elif p.difficulty is not None and elo is not None and p.difficulty >= elo + _HARD_MARGIN:
+                result["hard"] += 1
+            else:
+                result["other"] += 1
+            if p.second_gap is not None and p.second_gap < 5 and p.loss < 10:
+                result["simple"] += 1
+    # Phase → (nombre de coups, temps moyen en s).
+    result["phases"] = {phase: (len(ts), sum(ts) / len(ts)) for phase, ts in result["phases"].items()}
+    return result
 
 
 def lost_on_time(outcome: str, termination: str | None) -> bool:

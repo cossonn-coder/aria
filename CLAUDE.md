@@ -147,6 +147,9 @@ secondes, les handlers passent par `asyncio.to_thread`.
   erreurs et coups de théorie par partie, note).
 - `/issue <adversaire> longue|rapide|blitz` : corrige la cadence de la dernière fiche (champ
   `cadence`, prioritaire sur `time_control`).
+- Mot `temps` (n'importe où, sprint 79) : `/parties temps [période] [cadence]` liste les parties perdues au
+  temps (période « tout » par défaut), bloc ⏱️ des coups de Nico ≥ 20 s (écart au 2e coup : un seul coup ≥ 15,
+  très bon coup 5-15, plusieurs < 5), bilan gagnantes / équilibrées / perdantes et ouvertures les plus touchées.
 - Mot `pire` (n'importe où) : `/ouvertures pire` (3 blocs de 5, ≥ 5 parties), `/precision pire`
   (10 pires écarts vs adv. tous axes ; avec axe, tri par écart), `/parties pire [ouverture]`
   (10 parties les moins précises, période « tout » par défaut) ; le pire toujours en bas.
@@ -179,7 +182,9 @@ c = 0,20 ; « retiens X » → fait retenu (`aria_semantic`, room `faits`), éch
 Sprint 78 clos le 2026-12-10 (tag `sprint-78`) : ligne 🏁 d'issue, `/issue` multi-mots, gain et cadence sur
 l'échiquier, pions par phase (ligne 📊 du bilan, `/precision cp`). Dettes 78-1, 78-2.
 Sprint 63 : live `docs/sprint63/02_run_live.txt` à jouer. Sprint 60 suspendu : `docs/sprint60/00_etat.md`.
-Prochain : **sprint 79**, sujet à choisir, dettes dans `docs/sprint79/00_etat.md`.
+Sprint 79 clos le 2026-12-10 (tag `sprint-79`) : 🏁 « Défaite au temps », `/parties temps` (liste, coups lents ⏱️,
+bilan), partie sans aucun coup ni analysée ni enregistrée. Dettes 79-1, 79-2.
+Prochain : **sprint 80**, sujet à choisir, dettes dans `docs/sprint80/00_etat.md`.
 État vivant du sprint : `docs/sprintN/00_etat.md` (dès qu'il existe),
 sinon le dernier kickoff. Tableau des dettes : dernier kickoff en date.
 

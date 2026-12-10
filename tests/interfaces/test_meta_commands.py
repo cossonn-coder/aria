@@ -196,13 +196,13 @@ def test_performance_line_with_last_five():
 # ── Sprint 53 : périodes et classement par précision ─────────────────────────
 
 def test_parse_period_args():
-    assert meta_commands.parse_period_args(["goring", "week"]) == ("goring", "week", None, False, False)
-    assert meta_commands.parse_period_args(["month"]) == ("", "month", None, False, False)
-    assert meta_commands.parse_period_args(["goring"]) == ("goring", None, None, False, False)
-    assert meta_commands.parse_period_args(["Année"]) == ("", "year", None, False, False)
+    assert meta_commands.parse_period_args(["goring", "week"]) == ("goring", "week", None, False, False, False)
+    assert meta_commands.parse_period_args(["month"]) == ("", "month", None, False, False, False)
+    assert meta_commands.parse_period_args(["goring"]) == ("goring", None, None, False, False, False)
+    assert meta_commands.parse_period_args(["Année"]) == ("", "year", None, False, False, False)
     # Sprint 64 : cadence et details à n'importe quelle place.
-    assert meta_commands.parse_period_args(["evans", "blitz", "week"]) == ("evans", "week", "blitz", False, False)
-    assert meta_commands.parse_period_args(["Détails", "rapide"]) == ("", None, "rapide", True, False)
+    assert meta_commands.parse_period_args(["evans", "blitz", "week"]) == ("evans", "week", "blitz", False, False, False)
+    assert meta_commands.parse_period_args(["Détails", "rapide"]) == ("", None, "rapide", True, False, False)
 
 
 def test_parties_text_week_stats_only_and_period_bilan():
@@ -308,7 +308,7 @@ def test_issue_several_keywords_any_order():
 
 def test_parse_period_args_period_anywhere():
     """Sprint 78 : la période est reconnue à n'importe quelle place."""
-    assert meta_commands.parse_period_args(["semaine", "sicilienne"]) == ("sicilienne", "week", None, False, False)
+    assert meta_commands.parse_period_args(["semaine", "sicilienne"]) == ("sicilienne", "week", None, False, False, False)
 
 
 # ── /consigne, /consignes (sprint 56, tronçon 04) ────────────────────────────
@@ -495,8 +495,8 @@ def test_precision_centipions_sort_word():
 # ── Sprint 74 : option « pire » ──────────────────────────────────────────────
 
 def test_parse_pire_anywhere():
-    assert meta_commands.parse_period_args(["dutch", "Pire", "blitz"]) == ("dutch", None, "blitz", False, True)
-    assert meta_commands.parse_period_args(["pire"]) == ("", None, None, False, True)
+    assert meta_commands.parse_period_args(["dutch", "Pire", "blitz"]) == ("dutch", None, "blitz", False, True, False)
+    assert meta_commands.parse_period_args(["pire"]) == ("", None, None, False, True, False)
     assert meta_commands.parse_precision_args(["pire"]) == (None, "", None, "all", None, True)
     assert meta_commands.parse_precision_args(["phase", "pire", "noirs"]) == ("phase", "", "black", "all", None, True)
 
@@ -544,3 +544,41 @@ def test_faits_text():
     facts = [{"text": "code 8426", "timestamp": "2026-12-09T10:00:00+00:00"}]
     assert meta_commands.facts_text(facts) == "1. (2026-12-09) code 8426"
     assert meta_commands.facts_text([]) == "Aucun fait retenu."
+
+
+# ── Sprint 79 : parties perdues au temps ─────────────────────────────────────
+
+def test_parse_temps_anywhere():
+    assert meta_commands.parse_period_args(["temps", "blitz"]) == ("", None, "blitz", False, False, True)
+
+
+def _time_game(termination: str, win_after: float, opening: str = "Italian Game") -> dict:
+    """Fiche perdue par Nico (noirs) ; dernier demi-coup de Nico à win_after % de gain."""
+    plies = [{"color": "white", "move_number": 38, "phase": "endgame", "win_before": 50.0, "win_after": 50.0},
+             {"color": "black", "move_number": 38, "phase": "endgame", "win_before": 50.0, "win_after": win_after}]
+    return {"outcome": "loss", "termination": termination, "nico_color": "black", "opponent": "ibrahim854",
+            "elo_opponent": 1308, "accuracy": 69.4, "opening": opening, "opening_group": opening,
+            "date": "2026.12.10", "plies_json": json.dumps(plies)}
+
+
+def test_time_losses_text():
+    games = [_time_game("Ibrahim Tharwat won on time", 90.0),
+             _time_game("ibrahim854 won on time", 10.0),
+             _time_game("ibrahim854 won by resignation", 10.0)]
+    lines = meta_commands.time_losses_text(games).splitlines()
+    assert len(lines) == 7 and lines[2] == "" and lines[4] == ""
+    assert lines[3].startswith("⏱️ Pendule absente")
+    assert lines[0].startswith("Italian Game (noirs) · contre ibrahim854 (1308) · 38 coups · 🎯 69 % · fin −")
+    assert lines[-2] == "Perdues au temps : 2 · gagnantes 1 · équilibrées 0 · perdantes 1"
+    assert lines[-1] == "Ouvertures les plus touchées : Italian Game (noirs) 2"
+
+
+def test_time_losses_text_slow_moves_block():
+    game = _time_game("ibrahim854 won on time", 10.0)
+    plies = json.loads(game["plies_json"])
+    plies[0]["clock"], plies[1]["clock"] = 170, 150
+    game.update(plies_json=json.dumps(plies), time_control="180")
+    lines = meta_commands.time_losses_text([game]).splitlines()
+    assert lines[2] == "⏱️ Coups de 20 s ou plus : 1 [1 parties avec pendule sur 1]"
+    assert lines[3] == "Par phase : finale 1 (30 s)"
+    assert lines[4] == "Un seul coup tenait 0 · très bon coup 0 · plusieurs coups 0 · inconnu 1"

@@ -14,6 +14,8 @@ import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from chess_coach.clock import _LONG_MIN, lost_on_time, slow_moves
+from chess_coach.conversion import _WIN_MIN
 from chess_coach.level import performance
 from chess_coach import player_stats
 from chess_coach.player_model import game_opening_group, opening_stats
@@ -59,7 +61,7 @@ COMMANDS.update({
     "errors": "Avertissements et erreurs récents",
     "llm": "Derniers appels LLM",
     "intents": "Intents actifs",
-    "parties": "Bilan du jour et des 10 dernières (/parties [ouverture] [rapide|blitz|longue] [details] [week|month|year|all])",
+    "parties": "Bilan du jour et des 10 dernières (/parties [ouverture] [rapide|blitz|longue] [details] [temps] [week|month|year|all])",
     "ouvertures": "Statistiques par ouverture (/ouvertures [nom] [rapide|blitz|longue] [day|week|month|year|all])",
 })
 
@@ -165,19 +167,20 @@ LAST_GAMES = 10
 _CADENCE_WORDS = ("rapide", "blitz", "longue")
 
 
-def parse_period_args(args: list[str]) -> tuple[str, str | None, str | None, bool, bool]:
+def parse_period_args(args: list[str]) -> tuple[str, str | None, str | None, bool, bool, bool]:
     """Arguments de /parties et /ouvertures → (requête d'ouverture, période ou None,
-    cadence ou None, details, pire). Les mots de période (sprint 78), de cadence, « details » et
-    « pire » (sprint 74) sont retirés à n'importe quelle place (premier mot de période ou de
-    cadence trouvé) ; le reste est la requête."""
+    cadence ou None, details, pire, temps). Les mots de période (sprint 78), de cadence, « details »,
+    « pire » (sprint 74) et « temps » (sprint 79) sont retirés à n'importe quelle place (premier mot
+    de période ou de cadence trouvé) ; le reste est la requête."""
     plain = [_plain(arg) for arg in args]
     cadence = next((word for word in plain if word in _CADENCE_WORDS), None)
     period = next((_PERIOD_WORDS[word] for word in plain if word in _PERIOD_WORDS), None)
     details = "details" in plain
     worst = "pire" in plain
-    words = [arg for arg, word in zip(args, plain)
-             if word not in _CADENCE_WORDS and word not in _PERIOD_WORDS and word not in ("details", "pire")]
-    return " ".join(words), period, cadence, details, worst
+    time_loss = "temps" in plain
+    words = [arg for arg, word in zip(args, plain) if word not in _CADENCE_WORDS
+             and word not in _PERIOD_WORDS and word not in ("details", "pire", "temps")]
+    return " ".join(words), period, cadence, details, worst, time_loss
 
 
 def game_cadence(time_control: str | None) -> str | None:
@@ -458,6 +461,88 @@ def worst_games_text(games: list[dict], query: str = "", period: str = "all", to
     if not ranked:
         return _no_games_text(period)
     return "\n".join([f"📉 {len(ranked)} parties les moins précises :"] + [_ranking_line(g, link) for g in ranked])
+
+
+# ── /parties temps (sprint 79) ───────────────────────────────────────────────
+
+# Nombre d'ouvertures citées dans « Ouvertures les plus touchées ».
+TIME_LOSS_OPENINGS = 3
+
+
+def _time_loss_line(game: dict, plies: list, link=None) -> str:
+    """« Italian Game (noirs) · contre ibrahim854 (1308) · 38 coups · 🎯 69 % · fin +4.45 · 2026-12-10 »."""
+    opponent = game.get("opponent") or "?"
+    if game.get("elo_opponent"):
+        opponent += f" ({game['elo_opponent']})"
+    group = game_opening_group(game) if game.get("opening") else "ouverture inconnue"
+    accuracy = f"{game['accuracy']:.0f} %" if game.get("accuracy") is not None else "—"
+    return _game_link(" · ".join([
+        f"{group} ({_COLOR_FR.get(game.get('nico_color'), '?')})",
+        f"contre {opponent}",
+        f"{plies[-1].move_number} coups",
+        f"🎯 {accuracy}",
+        f"fin {player_stats.signed_cp(player_stats.game_cp(plies)['final'])}",
+        _game_day(game),
+    ]), game, link)
+
+
+def _final_state(game: dict, plies: list) -> str:
+    """État à la chute selon le % de gain de Nico après le dernier demi-coup :
+    ≥ _WIN_MIN gagnante, ≤ 100 − _WIN_MIN perdante, sinon équilibrée."""
+    last = plies[-1]
+    win = last.win_after if last.color == game["nico_color"] else 100 - last.win_after
+    if win >= _WIN_MIN:
+        return "gagnantes"
+    return "perdantes" if win <= 100 - _WIN_MIN else "équilibrées"
+
+
+_PHASE_FR = {"opening": "ouverture", "middlegame": "milieu", "endgame": "finale"}
+
+
+def _slow_moves_lines(games: list[dict]) -> list[str]:
+    """Bloc ⏱️ : coups de Nico à ≥ _LONG_MIN s sur les parties perdues au temps avec pendule."""
+    s = slow_moves(games)
+    if not s["games"]:
+        return ["⏱️ Pendule absente : colle le PGN avec %clk pour voir les coups lents."]
+    if not s["count"]:
+        return [f"⏱️ Aucun coup de {_LONG_MIN} s ou plus [{s['games']} parties avec pendule]"]
+    phases = " · ".join(f"{label} {s['phases'][phase][0]} ({s['phases'][phase][1]:.0f} s)"
+                        for phase, label in _PHASE_FR.items() if phase in s["phases"])
+    return [
+        f"⏱️ Coups de {_LONG_MIN} s ou plus : {s['count']} [{s['games']} parties avec pendule sur {len(games)}]",
+        f"Par phase : {phases}",
+        f"Un seul coup tenait {s['one']} · très bon coup {s['good']} · plusieurs coups {s['several']} · "
+        f"inconnu {s['no_gap']}",
+        f"Maia : à ta portée {s['easy']} · difficile {s['hard']} · autre {s['other']}",
+        f"Un coup simple suffisait : {s['simple']} sur {s['count']}",
+    ]
+
+
+def time_losses_text(games: list[dict], period: str = "all", today: str | None = None, link=None) -> str:
+    """/parties temps : parties perdues au temps de la période, la plus ancienne d'abord (lignes
+    cliquables avec link), puis le bloc ⏱️ des coups lents, puis le bilan en dernier : états à la chute et ouvertures les plus touchées."""
+    games = [g for g in _in_period(games, period, today)
+             if lost_on_time(g.get("outcome"), g.get("termination"))]
+    if not games:
+        return "Aucune partie perdue au temps."
+    games = sorted(games, key=_game_date_key)
+    plies = [player_stats._plies(g) for g in games]
+    lines = [_time_loss_line(g, p, link) for g, p in zip(games, plies)]
+    states = [_final_state(g, p) for g, p in zip(games, plies)]
+    lines.append("")
+    lines += [_esc(line, link) for line in _slow_moves_lines(games)]
+    lines.append("")
+    lines.append(_esc(f"Perdues au temps : {len(games)} · " + " · ".join(
+        f"{state} {states.count(state)}" for state in ("gagnantes", "équilibrées", "perdantes")), link))
+    counts = {}
+    for g in games:
+        if g.get("opening"):
+            key = f"{game_opening_group(g)} ({_COLOR_FR.get(g.get('nico_color'), '?')})"
+            counts[key] = counts.get(key, 0) + 1
+    if counts:
+        top = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:TIME_LOSS_OPENINGS]
+        lines.append(_esc("Ouvertures les plus touchées : " + ", ".join(f"{k} {n}" for k, n in top), link))
+    return "\n".join(lines)
 
 
 # ── /ouvertures <nom> ────────────────────────────────────────────────────────
@@ -797,7 +882,7 @@ def parse_precision_args(args: list[str]) -> tuple[str | None, str, str | None, 
         axis, args = _AXIS_ALIASES.get(_plain(args[0]), _plain(args[0])), args[1:]
     color = next((_COLOR_WORDS[_plain(a)] for a in args if _plain(a) in _COLOR_WORDS), None)
     args = [a for a in args if _plain(a) not in _COLOR_WORDS]
-    query, period, cadence, _, _ = parse_period_args(args)
+    query, period, cadence, _, _, _ = parse_period_args(args)
     return axis, query, color, period or "all", cadence, worst
 
 

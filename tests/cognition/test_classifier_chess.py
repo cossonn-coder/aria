@@ -18,6 +18,12 @@ def test_moves_without_header_are_not_pgn():
     assert not detect_pgn("après 1.e4 e5 2.Cf3 quelles idées ?")
 
 
+def test_pgn_without_moves_goes_to_chess_router():
+    # Sprint 79 : en-têtes + résultat seul → routeur échecs (réponse sans LLM ni fiche).
+    empty = '[Event "Live Chess"]\n[White "BaguetteCopter"]\n[Black "test"]\n[Result "0-1"]\n\n0-1'
+    assert classify_operation(empty) == CognitiveOperation.CHESS_ANALYSIS
+
+
 # ── Sprint 63 : question de suivi citant une position d'une partie analysée ──
 
 from unittest.mock import MagicMock

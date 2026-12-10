@@ -1359,6 +1359,12 @@ def test_curve_caption_outcome_line():
     assert caption.split("\n")[:2] == ["Partie contre Ami — 17 coups", "🏁 Victoire (1-0)"]
 
 
+def test_outcome_line_lost_on_time():
+    """Sprint 79 : défaite au temps précisée dans la ligne 🏁."""
+    summary = {"outcome": "loss", "result": "1-0", "termination": "Ibrahim Tharwat won on time"}
+    assert chess_router_mod._outcome_line(summary) == "🏁 Défaite au temps (1-0)"
+
+
 def test_curve_caption_cp_line():
     """Sprint 78 : ligne 📊 en pions (+ blancs, − noirs), moyenne sur les fiches de même ouverture et couleur."""
     summary = {"outcome": "win", "result": "1-0", "accuracy": None, "opening": "x",
@@ -1371,3 +1377,26 @@ def test_curve_caption_cp_line():
     caption = chess_router_mod._curve_caption("Partie contre Ami", None, summary, analysis, games)
     # Nico noirs perd 20 % : avantage blancs ; la fiche où Nico a les blancs est exclue de la moyenne.
     assert "📊 pions : milieu +2.30 au coup 17 (moy. +2.30)" in caption
+
+
+def test_empty_game_is_not_recorded(monkeypatch, tmp_path):
+    # Sprint 79 : en-têtes seuls, aucun coup → ni analyse, ni fiche, ni appel LLM.
+    router, analyze, write_game, llm_exec = _duplicate_router(monkeypatch, tmp_path, [])
+
+    result = router.execute({"content": '[White "A"]\n[Result "1-0"]\n\n1-0', "metadata": {}})
+
+    assert result == {"text": "Partie sans aucun coup : rien à analyser, non enregistrée."}
+    analyze.assert_not_called()
+    write_game.assert_not_called()
+    llm_exec.execute.assert_not_called()
+
+
+def test_empty_game_among_many_is_skipped(monkeypatch, tmp_path):
+    # Deux parties dont la première vide : ligne « ignorée », la seconde analysée.
+    router, analyze, write_game, _ = _duplicate_router(monkeypatch, tmp_path, [])
+
+    result = router.execute({"content": '[White "A"]\n[Result "1-0"]\n\n1-0\n\n' + _GAME_B, "metadata": {}})
+
+    assert "Partie 1 — sans aucun coup, ignorée" in result["text"]
+    analyze.assert_called_once()
+    write_game.assert_called_once()

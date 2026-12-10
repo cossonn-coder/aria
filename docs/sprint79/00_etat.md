@@ -1,7 +1,49 @@
-# Sprint 79
+# Sprint 79 — parties perdues au temps
 
-**Phase** : à concevoir (`/conception sprint 79`), sujet à choisir par Nico.
-**Branche** : à créer à l'ouverture.
+**Phase** : close le 2026-12-10 (run live validé, tag `sprint-79`).
+**Branche** : `feat/sprint79-perdu-au-temps`.
+
+## Carte des tronçons
+| # | Tronçon | État |
+|---|---|---|
+| 01 | `01_bilan_et_liste.md` : 🏁 « Défaite au temps », `/parties temps` (liste + bilan) | ✅ |
+| 02 | `02_coups_lents.md` : `clock.slow_moves`, bloc ⏱️ sous la liste | ✅ |
+| 04 | `04_partie_sans_coup.md` : partie sans aucun coup refusée à l'import (avant le run live) | ✅ |
+| 03 | `03_run_live.txt` : run live (Nico) | ✅ |
+
+## Sujet (Nico, 2026-12-10)
+`[Termination "X won on time"]` (X = nom de l'adversaire) fréquent en blitz ; sélectionner les parties perdues
+au temps : ouvertures, position à la chute, précision, avantage → quel genre de coups trouver plus vite.
+
+## Constats d'audit
+- Détection déjà en place (`clock.lost_on_time`, sprint 51), `termination` stocké dans la fiche.
+- Non visible dans le bilan sans `%clk` (ligne 🏁 = « Défaite ») ; aucun filtre de sélection.
+- 35 parties perdues au temps en base, dont 17 avec horloges [lecture prod 2026-12-10].
+
+## Décisions arrêtées (Nico, 2026-12-10)
+- 🏁 : « Défaite au temps (1-0) » quand `lost_on_time` ; autres issues inchangées.
+- Sélection : mot `temps` n'importe où dans `/parties` (période « tout » par défaut, combinable période/cadence) :
+  une ligne par partie cliquable (ouverture (couleur), adversaire, nombre de coups, précision, avantage final en
+  pions), puis bilan (nombre, ouvertures les plus touchées, perdues au temps en position gagnante).
+- Coups lents : sous la liste, agrégat des coups de Nico ≥ 20 s sur les parties perdues au temps avec horloge
+  (phase, un seul coup / plusieurs via `second_gap`, difficulté Maia, temps moyen, « un coup simple suffisait »).
+
+- Position à la chute : % de gain de Nico après le dernier demi-coup, ≥ 80 gagnante, ≤ 20 perdante (seuil de la
+  période gagnante, sprint 51).
+- Avantage final affiché en pions, signe échiquéen (+ blancs, − noirs), comme `/precision cp`.
+- Découpage 01 / 02 / run live, OK Nico pour figer (2026-12-10).
+
+- Écart au 2e coup entre 5 et 15 : 4e libellé « très bon coup » (Nico, 2026-12-10), ajouté au bloc ⏱️.
+- Partie sans aucun coup : non enregistrée (Nico, 2026-12-10) → tronçon 04, traité avant le run live.
+- Run live 13:32 : la partie vide partait au LLM (`detect_pgn` exigeait `1.`) → `detect_pgn` accepte en-têtes + résultat seul (Nico, option A).
+- Run live 13:33-13:35 : `/parties temps`, `/parties temps semaine blitz`, `/precision cp milieu` conformes (dette 78-2 soldée). Restent : étape 1, étape 5 à rejouer.
+- Run live 13:49-13:56 : partie vide → message fixe, `chess_router empty game`, ni LLM ni `memory_write` ; nouvelle partie perdue au temps (sunilg14) → « 🏁 Défaite au temps (1-0) ». Run live validé.
+
+## Questions ouvertes
+(aucune)
+
+## §REPRISE
+Sprint clos. Suite : `docs/sprint80/00_etat.md`.
 
 ## Dettes ouvertes par le sprint 78
 
