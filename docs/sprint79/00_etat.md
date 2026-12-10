@@ -1,6 +1,6 @@
 # Sprint 79 — parties perdues au temps
 
-**Phase** : B figée — prête pour `/sprint-auto sprint 79`.
+**Phase** : close le 2026-12-10 (run live validé, tag `sprint-79`).
 **Branche** : `feat/sprint79-perdu-au-temps`.
 
 ## Carte des tronçons
@@ -9,7 +9,7 @@
 | 01 | `01_bilan_et_liste.md` : 🏁 « Défaite au temps », `/parties temps` (liste + bilan) | ✅ |
 | 02 | `02_coups_lents.md` : `clock.slow_moves`, bloc ⏱️ sous la liste | ✅ |
 | 04 | `04_partie_sans_coup.md` : partie sans aucun coup refusée à l'import (avant le run live) | ✅ |
-| 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
+| 03 | `03_run_live.txt` : run live (Nico) | ✅ |
 
 ## Sujet (Nico, 2026-12-10)
 `[Termination "X won on time"]` (X = nom de l'adversaire) fréquent en blitz ; sélectionner les parties perdues
@@ -37,21 +37,13 @@ au temps : ouvertures, position à la chute, précision, avantage → quel genre
 - Partie sans aucun coup : non enregistrée (Nico, 2026-12-10) → tronçon 04, traité avant le run live.
 - Run live 13:32 : la partie vide partait au LLM (`detect_pgn` exigeait `1.`) → `detect_pgn` accepte en-têtes + résultat seul (Nico, option A).
 - Run live 13:33-13:35 : `/parties temps`, `/parties temps semaine blitz`, `/precision cp milieu` conformes (dette 78-2 soldée). Restent : étape 1, étape 5 à rejouer.
+- Run live 13:49-13:56 : partie vide → message fixe, `chess_router empty game`, ni LLM ni `memory_write` ; nouvelle partie perdue au temps (sunilg14) → « 🏁 Défaite au temps (1-0) ». Run live validé.
 
 ## Questions ouvertes
 (aucune)
 
 ## §REPRISE
-Tronçon 01 fait (726 tests verts) : `_outcome_line` dit « au temps », `parse_period_args` rend un 6-uplet (`time_loss`), `meta_commands.time_losses_text` (bilan en dernier, ligne vide où insérer le bloc ⏱️ du 02), branche `temps` de `_cmd_parties` avant `pire`. 
-Tronçon 02 fait (728 tests verts) : `clock.slow_moves(games)` (clés absentes des fiches anciennes = None),
-bloc ⏱️ de `time_losses_text` entre la liste et le bilan, encadré de lignes vides. Écart de comptage à arbitrer :
-`second_gap` entre 5 et 15 n'est compté ni « un seul coup » ni « plusieurs » ni « inconnu » (kickoff suivi à la
-lettre), la ligne ne somme donc pas au total (réglé ensuite par le 4e libellé « très bon coup »).
-Tronçon 04 fait (730 tests verts) : `_empty_game(text)` dans `chess_router` (lignes = en-têtes `[…]` + résultat
-seulement), testé avant le hash dans `execute` (texte « Partie sans aucun coup : rien à analyser, non enregistrée. »)
-et par partie dans `_execute_many` (« Partie k — sans aucun coup, ignorée »). Écart au kickoff : `parse_pgn` rend
-None sans coup, `_pgn_length` == 0 n'était donc jamais atteignable (la partie vide partait en « PGN illisible » + LLM).
-Prochaine étape : run live par Nico (`03_run_live.txt`).
+Sprint clos. Suite : `docs/sprint80/00_etat.md`.
 
 ## Dettes ouvertes par le sprint 78
 
