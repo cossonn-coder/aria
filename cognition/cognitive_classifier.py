@@ -158,17 +158,22 @@ def is_chess_image(description: str | None, caption: str | None) -> bool:
 
 _PGN_HEADER_RE = re.compile(r'\[(?:White|Black) "')
 _PGN_MOVES_RE = re.compile(r"\b1\.\s*\S")
+# Sprint 79 : partie sans aucun coup (en-têtes + résultat seul sur sa ligne) → routeur
+# échecs, qui répond sans analyse ni fiche au lieu de partir au LLM.
+_PGN_RESULT_LINE_RE = re.compile(r"^\s*(?:1-0|0-1|1/2-1/2|\*)\s*$", re.MULTILINE)
 
 
 def detect_pgn(message: str) -> bool:
     """
     Retourne True si le message contient une partie PGN : un en-tête
-    `[White "` ou `[Black "` ET un texte de coups commençant par `1.`.
+    `[White "` ou `[Black "` ET un texte de coups commençant par `1.`
+    (ou, sprint 79, un résultat seul sur sa ligne : partie sans aucun coup).
 
     Une suite de coups sans en-tête (« après 1.e4 e5 quelles idées ? »)
     reste au LLM.
     """
-    return bool(_PGN_HEADER_RE.search(message) and _PGN_MOVES_RE.search(message))
+    return bool(_PGN_HEADER_RE.search(message)
+                and (_PGN_MOVES_RE.search(message) or _PGN_RESULT_LINE_RE.search(message)))
 
 
 # =========================================================

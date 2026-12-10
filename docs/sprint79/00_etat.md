@@ -35,6 +35,8 @@ au temps : ouvertures, position à la chute, précision, avantage → quel genre
 
 - Écart au 2e coup entre 5 et 15 : 4e libellé « très bon coup » (Nico, 2026-12-10), ajouté au bloc ⏱️.
 - Partie sans aucun coup : non enregistrée (Nico, 2026-12-10) → tronçon 04, traité avant le run live.
+- Run live 13:32 : la partie vide partait au LLM (`detect_pgn` exigeait `1.`) → `detect_pgn` accepte en-têtes + résultat seul (Nico, option A).
+- Run live 13:33-13:35 : `/parties temps`, `/parties temps semaine blitz`, `/precision cp milieu` conformes (dette 78-2 soldée). Restent : étape 1, étape 5 à rejouer.
 
 ## Questions ouvertes
 (aucune)
