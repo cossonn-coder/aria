@@ -2,7 +2,7 @@
 
 ## Objectif
 Dans la liste des coups de l'échiquier (`interfaces/board/index.html`, `renderMoves`), chaque coup de Nico de
-20 s ou plus porte un repère `⏱️35` ; le clic sur le coup (déjà branché sur `goTo(i + 1)`) amène à la position.
+20 s ou plus porte un repère `⏱️35` ; un clic sur ce repère amène à la position où Nico a réfléchi (avant le coup).
 Lire d'abord `audit_coups_lents.md`.
 
 ## Données (vérifié au code)
@@ -17,9 +17,11 @@ Lire d'abord `audit_coups_lents.md`.
 ## Front (`interfaces/board/index.html`)
 - Objet `game` construit ~l. 1407 (`minis`, `report`, `id` depuis `curve`) et mis à jour ~l. 1426 après `/game` :
   y porter `slow` de la même façon (`(curve && curve.slow) || []`).
-- `renderMoves` (~l. 840), boucle `game.sans.forEach((san, i) => …)` : si `game.slow[i]`, afficher le repère
-  ` ⏱️35` accolé au coup (dans le span cliquable ou juste après, au choix, tant que le clic sur le coup reste
-  le `goTo` existant). Rien dans les variantes ni en jeu libre.
+- `renderMoves` (~l. 840), boucle `game.sans.forEach((san, i) => …)` : si `game.slow[i]`, afficher juste après
+  le coup un repère ` ⏱️35`, élément cliquable **distinct** du span du coup. Deux clics (décision Nico) :
+  - clic sur le coup : inchangé, `goTo(i + 1)` (position après le coup) ;
+  - clic sur le repère ⏱️ : `goTo(i)` (position **avant** le coup, celle où Nico a réfléchi).
+  Rien dans les variantes ni en jeu libre.
 
 ## Tests (cas nominal)
 - `tests/interfaces/test_board_interface.py` : `stored_game` sur une fiche avec `clock` et `time_control`

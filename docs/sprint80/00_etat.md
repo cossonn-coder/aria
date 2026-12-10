@@ -18,6 +18,7 @@ Motif : du mal à trouver un coup potable sous pression du temps et de l'avantag
 - Q1 (Nico) : ligne de légende qui identifie les coups lents d'un regard → liste complète des coups ≥ 20 s avec temps.
 - Q2 (Nico) : sur l'échiquier, cliquer un coup lent amène à la position → repère ⏱️ sur ces coups dans la liste
   des coups (déjà cliquable, `goTo`), temps envoyé par `stored_game`.
+- Clic sur le repère ⏱️ → position avant le coup (où Nico a réfléchi) ; clic sur le coup inchangé (Nico, 2026-12-10).
 - Découpage 01 / 02 / run live, OK Nico (2026-12-10).
 
 ## Questions ouvertes

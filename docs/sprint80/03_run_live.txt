@@ -8,7 +8,8 @@ Logs : sudo journalctl -u aria -f -o cat
    Logs : chess_router OK, aucune trace ERROR.
 
 2. Ouvrir l'échiquier par le lien de la légende, onglet des coups.
-   Attendu : un repère ⏱️ suivi des secondes sur chaque coup de la ligne ⏱️ ; un clic sur ce coup affiche la position.
+   Attendu : un repère ⏱️ suivi des secondes sur chaque coup de la ligne ⏱️ ; clic sur le repère → position AVANT le coup
+   (trait à Nico) ; clic sur le coup → position après le coup (inchangé).
 
 3. Coller sur l'échiquier un PGN déjà envoyé avec horloges (ex. la partie sunilg14 du 2026-12-10).
    Attendu : mêmes repères ⏱️ (réponse de fiche, log « board_game stored »).
