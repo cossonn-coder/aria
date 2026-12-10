@@ -1,7 +1,42 @@
-# Sprint 79
+# Sprint 79 — parties perdues au temps
 
-**Phase** : à concevoir (`/conception sprint 79`), sujet à choisir par Nico.
-**Branche** : à créer à l'ouverture.
+**Phase** : B figée — prête pour `/sprint-auto sprint 79`.
+**Branche** : `feat/sprint79-perdu-au-temps`.
+
+## Carte des tronçons
+| # | Tronçon | État |
+|---|---|---|
+| 01 | `01_bilan_et_liste.md` : 🏁 « Défaite au temps », `/parties temps` (liste + bilan) | ⏳ |
+| 02 | `02_coups_lents.md` : `clock.slow_moves`, bloc ⏱️ sous la liste | ⏳ |
+| 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
+
+## Sujet (Nico, 2026-12-10)
+`[Termination "X won on time"]` (X = nom de l'adversaire) fréquent en blitz ; sélectionner les parties perdues
+au temps : ouvertures, position à la chute, précision, avantage → quel genre de coups trouver plus vite.
+
+## Constats d'audit
+- Détection déjà en place (`clock.lost_on_time`, sprint 51), `termination` stocké dans la fiche.
+- Non visible dans le bilan sans `%clk` (ligne 🏁 = « Défaite ») ; aucun filtre de sélection.
+- 35 parties perdues au temps en base, dont 17 avec horloges [lecture prod 2026-12-10].
+
+## Décisions arrêtées (Nico, 2026-12-10)
+- 🏁 : « Défaite au temps (1-0) » quand `lost_on_time` ; autres issues inchangées.
+- Sélection : mot `temps` n'importe où dans `/parties` (période « tout » par défaut, combinable période/cadence) :
+  une ligne par partie cliquable (ouverture (couleur), adversaire, nombre de coups, précision, avantage final en
+  pions), puis bilan (nombre, ouvertures les plus touchées, perdues au temps en position gagnante).
+- Coups lents : sous la liste, agrégat des coups de Nico ≥ 20 s sur les parties perdues au temps avec horloge
+  (phase, un seul coup / plusieurs via `second_gap`, difficulté Maia, temps moyen, « un coup simple suffisait »).
+
+- Position à la chute : % de gain de Nico après le dernier demi-coup, ≥ 80 gagnante, ≤ 20 perdante (seuil de la
+  période gagnante, sprint 51).
+- Avantage final affiché en pions, signe échiquéen (+ blancs, − noirs), comme `/precision cp`.
+- Découpage 01 / 02 / run live, OK Nico pour figer (2026-12-10).
+
+## Questions ouvertes
+(aucune)
+
+## §REPRISE
+Conception figée. Prochaine étape : `/sprint-auto sprint 79` (tronçon 01, puis 02, puis run live par Nico).
 
 ## Dettes ouvertes par le sprint 78
 
