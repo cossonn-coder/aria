@@ -139,7 +139,8 @@ secondes, les handlers passent par `asyncio.to_thread`.
 - `/precision [ouverture|phase|structure|tactique|finale|centipions] [nom d'ouverture] [blancs|noirs]
   [jour|semaine|mois|année|tout] [rapide|blitz|longue]` : vous / adv. / écart / note par ligne,
   lignes de moins de 5 (parties ou coups) masquées et comptées. Axe `centipions` (alias `cp`, sprint 78) :
-  Nico seul, cp moyens par phase reconstitués depuis le % (sortie d'ouverture, plus gros swing du milieu, finale).
+  Nico seul, une ligne par (ouverture, couleur), pions moyens par phase reconstitués depuis le % (sortie
+  d'ouverture, plus gros swing du milieu, finale), signe échiquéen (+ blancs, − noirs), affichés `+3.41`.
 - `/ouvertures` : sous chaque bilan, ligne 🎯 (précision, écart à la moyenne de Nico, adv., phases,
   erreurs et coups de théorie par partie, note).
 - `/issue <adversaire> longue|rapide|blitz` : corrige la cadence de la dernière fiche (champ
@@ -173,8 +174,10 @@ techniques se lisent via `git log <tag>~..<tag>` ou `git log
 Sprints 76-77 clos le 2026-12-09 (tags `sprint-76`, `sprint-77`) : précision de partie = moyenne arithmétique,
 c = 0,20 ; « retiens X » → fait retenu (`aria_semantic`, room `faits`), échanges sans intent écrits en épisodique
 (room `sans_intent`). Runs live incomplets : dettes 76-5 et 77-3.
+Sprint 78 clos le 2026-12-10 (tag `sprint-78`) : ligne 🏁 d'issue, `/issue` multi-mots, gain et cadence sur
+l'échiquier, pions par phase (ligne 📊 du bilan, `/precision cp`). Dettes 78-1, 78-2.
 Sprint 63 : live `docs/sprint63/02_run_live.txt` à jouer. Sprint 60 suspendu : `docs/sprint60/00_etat.md`.
-Prochain : **sprint 78**, sujet à choisir, dettes dans `docs/sprint78/00_etat.md`.
+Prochain : **sprint 79**, sujet à choisir, dettes dans `docs/sprint79/00_etat.md`.
 État vivant du sprint : `docs/sprintN/00_etat.md` (dès qu'il existe),
 sinon le dernier kickoff. Tableau des dettes : dernier kickoff en date.
 

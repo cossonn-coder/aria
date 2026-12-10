@@ -1,6 +1,6 @@
 # Sprint 78
 
-**Phase** : B figée — prête pour `/sprint-auto sprint 78`.
+**Phase** : close le 2026-12-10 (tag `sprint-78`).
 **Branche** : `feat/sprint78-issue-cadence`.
 
 ## Sujet (Nico, 2026-12-09)
@@ -15,7 +15,7 @@
 | 01 | `01_bilan_issue.md` : ligne 🏁 du bilan, `/issue` multi-mots, période n'importe où | ✅ |
 | 02 | `02_echiquier_issue_cadence.md` : cases gagne/nulle + menu cadence → `Result` / `[Cadence]` → champ `cadence` | ✅ |
 | 03 | `03_centipions.md` : `game_cp` / `cp_stats`, `/precision centipions` (alias `cp`), ligne 📊 du bilan | ✅ |
-| 04 | `04_run_live.txt` : run live (Nico) | ⏳ |
+| 04 | `04_run_live.txt` : run live (Nico) | ✅ validé ; retour : pions et signe échiquéen (commit `edde6d1`) |
 
 ## Décisions arrêtées
 - Bilan : ligne fixe `🏁 Victoire (1-0)` sous le titre de la légende de courbe (le résultat n'y figurait pas).
@@ -27,6 +27,10 @@
   milieu = plus grosse variation sur un demi-coup, signée ; finale = cp dernier coup − cp entrée finale (variation pendant la finale).
   Moyenne sur les parties. Nouvel axe `/precision centipions` (alias `cp`), Nico seul.
 - Bilan Telegram : ligne `📊 cp : ouverture +35 (moy. +12) · milieu −420 au coup 24 (moy. −180) · finale +80 (moy. −30)`.
+- **Révisé après le run live (Nico, 2026-12-10)** : affichage en pions à 2 décimales (`+3.41`), signe échiquéen
+  (+ avantage blancs, − avantage noirs) au lieu du point de vue de Nico ; moyennes par (ouverture, couleur de Nico)
+  pour comparer des positions comparables. Ligne `📊 pions : …`, « moy. » = fiches de même ouverture et couleur
+  (omis sans ouverture) ; `/precision cp` = une ligne par ouverture et couleur, ≥ 5 parties.
 
 ## §REPRISE
 Tronçon 01 fait (ligne 🏁 `_outcome_line`, `parse_issue_args` → `(adversaire, outcome, cadence)`, `is_cadence`
@@ -40,6 +44,7 @@ si le 1er demi-coup n'est pas d'ouverture. Reste : run live 04 par Nico.
 | # | Dette | Constat | Piste |
 |---|---|---|---|
 | 78-1 | Deux grilles de cadence | `level._cadence` (ligne de rang) ignore le champ `cadence` et dit « classique » ; filtres = `game_cadence` (« longue ») | Faire lire `cadence` par `level.category`, unifier les seuils |
+| 78-2 | Révision pions non rejouée en live | Pions, signe échiquéen et moyennes par ouverture/couleur validés par tests seuls | Envoyer une partie et `/precision cp` |
 
 ## Dettes ouvertes par les sprints 76 et 77
 
