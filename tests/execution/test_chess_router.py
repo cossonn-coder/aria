@@ -1359,6 +1359,12 @@ def test_curve_caption_outcome_line():
     assert caption.split("\n")[:2] == ["Partie contre Ami — 17 coups", "🏁 Victoire (1-0)"]
 
 
+def test_outcome_line_lost_on_time():
+    """Sprint 79 : défaite au temps précisée dans la ligne 🏁."""
+    summary = {"outcome": "loss", "result": "1-0", "termination": "Ibrahim Tharwat won on time"}
+    assert chess_router_mod._outcome_line(summary) == "🏁 Défaite au temps (1-0)"
+
+
 def test_curve_caption_cp_line():
     """Sprint 78 : ligne 📊 en pions (+ blancs, − noirs), moyenne sur les fiches de même ouverture et couleur."""
     summary = {"outcome": "win", "result": "1-0", "accuracy": None, "opening": "x",

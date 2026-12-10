@@ -6,7 +6,7 @@
 ## Carte des tronçons
 | # | Tronçon | État |
 |---|---|---|
-| 01 | `01_bilan_et_liste.md` : 🏁 « Défaite au temps », `/parties temps` (liste + bilan) | ⏳ |
+| 01 | `01_bilan_et_liste.md` : 🏁 « Défaite au temps », `/parties temps` (liste + bilan) | ✅ |
 | 02 | `02_coups_lents.md` : `clock.slow_moves`, bloc ⏱️ sous la liste | ⏳ |
 | 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
 
@@ -36,7 +36,7 @@ au temps : ouvertures, position à la chute, précision, avantage → quel genre
 (aucune)
 
 ## §REPRISE
-Conception figée. Prochaine étape : `/sprint-auto sprint 79` (tronçon 01, puis 02, puis run live par Nico).
+Tronçon 01 fait (726 tests verts) : `_outcome_line` dit « au temps », `parse_period_args` rend un 6-uplet (`time_loss`), `meta_commands.time_losses_text` (bilan en dernier, ligne vide où insérer le bloc ⏱️ du 02), branche `temps` de `_cmd_parties` avant `pire`. Prochaine étape : tronçon 02, puis run live par Nico.
 
 ## Dettes ouvertes par le sprint 78
 

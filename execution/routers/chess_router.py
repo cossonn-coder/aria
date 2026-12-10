@@ -1099,8 +1099,10 @@ _GRADE_MARK = {key: label.split()[0] for key, label in _COUNT_LINES}
 
 def _outcome_line(summary: dict) -> str:
     """Ligne d'issue du point de vue de Nico (sprint 78) : « 🏁 Victoire (1-0) » ;
-    résultat entre parenthèses omis s'il est vide ou « * »."""
+    résultat entre parenthèses omis s'il est vide ou « * ». Défaite au temps précisée (sprint 79)."""
     text = _OUTCOME_FR[summary["outcome"]].capitalize()
+    if lost_on_time(summary["outcome"], summary.get("termination")):
+        text += " au temps"
     result = summary["result"]
     return f"🏁 {text} ({result})" if result and result != "*" else f"🏁 {text}"
 

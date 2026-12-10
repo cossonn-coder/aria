@@ -535,8 +535,13 @@ class TelegramInterface(BaseInterface):
     async def _cmd_parties(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         log.info("meta_command name=parties")
         games = await asyncio.to_thread(self.bridge.load_chess_games)
-        query, period, cadence, details, worst = meta_commands.parse_period_args(context.args or [])
+        query, period, cadence, details, worst, time_loss = meta_commands.parse_period_args(context.args or [])
         games = meta_commands.filter_cadence(games, cadence)
+        if time_loss:
+            # « temps » (sprint 79) : prioritaire sur « pire », requête ignorée, période par défaut « tout ».
+            text = meta_commands.time_losses_text(games, period=period or "all", link=self._game_url)
+            await self._deliver_html(update.effective_chat.id, text)
+            return
         if worst:
             # « pire » (sprint 74) : période par défaut « tout », non « jour ».
             text = meta_commands.worst_games_text(games, query, period=period or "all", link=self._game_url)
@@ -553,7 +558,7 @@ class TelegramInterface(BaseInterface):
         log.info("meta_command name=ouvertures")
         games = await asyncio.to_thread(self.bridge.load_chess_games)
         # « details » ne concerne que /parties : ignoré ici.
-        query, period, cadence, _, worst = meta_commands.parse_period_args(context.args or [])
+        query, period, cadence, _, worst, _ = meta_commands.parse_period_args(context.args or [])
         games = meta_commands.filter_cadence(games, cadence)
         period = period or "all"
         if worst and query:
