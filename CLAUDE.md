@@ -140,7 +140,8 @@ secondes, les handlers passent par `asyncio.to_thread`.
   [jour|semaine|mois|année|tout] [rapide|blitz|longue]` : vous / adv. / écart / note par ligne,
   lignes de moins de 5 (parties ou coups) masquées et comptées. Axe `centipions` (alias `cp`, sprint 78) :
   Nico seul, une ligne par (ouverture, couleur), pions moyens par phase reconstitués depuis le % (sortie
-  d'ouverture, plus gros swing du milieu, finale), signe échiquéen (+ blancs, − noirs), affichés `+3.41`.
+  d'ouverture, plus gros swing du milieu, finale) précédés de l'éval de fin de partie, signe échiquéen
+  (+ blancs, − noirs), affichés `+3.41` ; tri décroissant sur l'avantage de Nico (fin, puis ouverture, milieu, finale).
 - `/ouvertures` : sous chaque bilan, ligne 🎯 (précision, écart à la moyenne de Nico, adv., phases,
   erreurs et coups de théorie par partie, note).
 - `/issue <adversaire> longue|rapide|blitz` : corrige la cadence de la dernière fiche (champ

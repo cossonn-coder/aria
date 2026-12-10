@@ -96,3 +96,4 @@ def test_game_cp_three_phases():
     assert cp["opening"] == pytest.approx(_cp(75))
     assert cp["middlegame"] == (pytest.approx(-2 * _cp(75)), 2)
     assert cp["endgame"] == pytest.approx(_cp(75))
+    assert cp["final"] == pytest.approx(0)

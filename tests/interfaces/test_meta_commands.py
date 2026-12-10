@@ -470,7 +470,16 @@ def test_precision_centipions_axis():
     """Sprint 78 : axe centipions (alias cp), une ligne par ouverture et couleur, en pions, + blancs / − noirs."""
     assert meta_commands.parse_precision_args(["cp"])[0] == "centipions"
     lines = meta_commands.precision_text([_cp_game() for _ in range(5)], axis="centipions").splitlines()
-    assert lines == ["Dutch Defense (blancs) : ouverture +2.98 · milieu −5.97 · finale +2.98 [5 parties]"]
+    assert lines == ["Dutch Defense (blancs) : fin +0.00 · ouverture +2.98 · milieu −5.97 · finale +2.98 [5 parties]"]
+
+
+def test_precision_centipions_sorted_by_nico_advantage():
+    """Tri décroissant sur l'avantage de Nico (valeur inversée avec les noirs) : fin à égalité (0),
+    départage par l'ouverture, +2.98 pour Nico blancs devant −2.98 pour Nico noirs, malgré l'ordre alphabétique."""
+    black = {**_cp_game(), "opening_group": "Caro-Kann Defense", "nico_color": "black"}
+    games = [_cp_game() for _ in range(5)] + [dict(black) for _ in range(5)]
+    lines = meta_commands.precision_text(games, axis="centipions").splitlines()
+    assert [line.split(" : ")[0] for line in lines] == ["Dutch Defense (blancs)", "Caro-Kann Defense (noirs)"]
 
 
 # ── Sprint 74 : option « pire » ──────────────────────────────────────────────

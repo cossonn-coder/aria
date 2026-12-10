@@ -831,27 +831,32 @@ def _rows_text(rows: list, unit: str, precision: bool = True) -> list[str]:
     return lines + _masked_line(len(rows) - len(shown))
 
 
-# Libellés de l'axe centipions (sprint 78), ordre des phases.
-_CP_LABELS = {"opening": "ouverture", "middlegame": "milieu", "endgame": "finale"}
+# Libellés de l'axe centipions (sprint 78) : fin de partie puis phases, ordre d'affichage et de tri.
+_CP_LABELS = {"final": "fin", "opening": "ouverture", "middlegame": "milieu", "endgame": "finale"}
 
 
 def _cp_lines(games: list[dict]) -> list[str]:
     """/precision centipions : une ligne par (ouverture, couleur de Nico), pions moyens par phase
     (+ blancs, − noirs ; ni adv., ni écart, ni note) ; lignes de moins de PRECISION_MIN_N parties
-    masquées et comptées, fiches sans ouverture ignorées."""
+    masquées et comptées, fiches sans ouverture ignorées. Tri décroissant sur l'avantage de Nico
+    (valeur inversée avec les noirs, pour classer les deux couleurs ensemble) : fin, puis ouverture,
+    milieu, finale en cas d'égalité ; valeur absente en bas."""
     by_key = {}
     for game in games:
         if game.get("opening"):
             by_key.setdefault((game_opening_group(game), game["nico_color"]), []).append(game)
-    lines, masked = [], 0
-    for (group, color), rows in sorted(by_key.items()):
+    shown, masked = [], 0
+    for (group, color), rows in by_key.items():
         if len(rows) < PRECISION_MIN_N:
             masked += 1
             continue
         stats = player_stats.cp_stats(rows)
+        sign = 1 if color == "white" else -1
+        key = tuple(sign * stats[k].value if stats[k].value is not None else float("-inf") for k in _CP_LABELS)
         phases = " · ".join(f"{label} {player_stats.signed_cp(stats[k].value) if stats[k].value is not None else '—'}"
                             for k, label in _CP_LABELS.items())
-        lines.append(f"{group} ({_COLOR_FR[color]}) : {phases} {_count(len(rows), 'partie')}")
+        shown.append((key, f"{group} ({_COLOR_FR[color]}) : {phases} {_count(len(rows), 'partie')}"))
+    lines = [line for _, line in sorted(shown, key=lambda s: s[0], reverse=True)]
     return (lines + _masked_line(masked)) or [NO_PRECISION_GAMES]
 
 

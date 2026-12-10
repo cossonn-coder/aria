@@ -302,7 +302,8 @@ def game_cp(plies: list) -> dict:
     (sprint 78) :
     "opening" = cp à la sortie d'ouverture − cp de départ (None sans demi-coup d'ouverture) ;
     "middlegame" = (variation signée de plus grande valeur absolue sur un demi-coup de milieu, move_number) ;
-    "endgame" = cp après le dernier demi-coup − cp à l'entrée en finale. None si la phase manque."""
+    "endgame" = cp après le dernier demi-coup − cp à l'entrée en finale. None si la phase manque ;
+    "final" = cp après le dernier demi-coup (None sans demi-coup)."""
     def before(p):
         return _cp(p.win_before if p.color == "white" else 100 - p.win_before)
 
@@ -316,17 +317,19 @@ def game_cp(plies: list) -> dict:
     middlegame = max(swings, key=lambda s: abs(s[0])) if swings else None
     first_end = next((p for p in plies if p.phase == "endgame"), None)
     endgame = after(plies[-1]) - before(first_end) if first_end is not None else None
-    return {"opening": opening, "middlegame": middlegame, "endgame": endgame}
+    final = after(plies[-1]) if plies else None
+    return {"opening": opening, "middlegame": middlegame, "endgame": endgame, "final": final}
 
 
 def cp_stats(games: list) -> dict:
-    """{phase: Mean} des centipions de game_cp sur les fiches où la valeur existe
+    """{phase ou "final": Mean} des centipions de game_cp sur les fiches où la valeur existe
     (milieu : moyenne des variations signées). Les appelants passent des fiches d'une même
     ouverture et d'une même couleur de Nico : sinon les signes blancs/noirs s'annulent."""
-    values = {phase: [] for phase in _PHASES}
+    keys = _PHASES + ("final",)
+    values = {phase: [] for phase in keys}
     for game in games:
         cp = game_cp(_plies(game))
-        for phase in _PHASES:
+        for phase in keys:
             if cp[phase] is not None:
                 values[phase].append(cp[phase][0] if phase == "middlegame" else cp[phase])
     return {phase: _mean(v) for phase, v in values.items()}
