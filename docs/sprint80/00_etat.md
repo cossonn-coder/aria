@@ -1,7 +1,30 @@
 # Sprint 80
 
-**Phase** : à concevoir (`/conception sprint 80`), sujet à choisir par Nico.
-**Branche** : à créer à l'ouverture.
+**Phase** : B figée — prête pour `/sprint-auto sprint 80`.
+**Branche** : `feat/sprint80-coups-lents`.
+
+## Carte des tronçons
+| # | Tronçon | État |
+|---|---|---|
+| 01 | `01_legende_coups_lents.md` : ligne ⏱️ des coups lents dans la légende Telegram | ⏳ |
+| 02 | `02_echiquier_coups_lents.md` : repère ⏱️ cliquable dans la liste des coups de l'échiquier | ⏳ |
+| 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
+
+## Sujet (Nico, 2026-12-10)
+Bilan d'une partie avec horloges : nombre de coups lents (⏱️). Échiquier : citer les coups de plus de 20 s.
+Motif : du mal à trouver un coup potable sous pression du temps et de l'avantage, à accepter de ne pas jouer le meilleur.
+
+## Décisions arrêtées
+- Q1 (Nico) : ligne de légende qui identifie les coups lents d'un regard → liste complète des coups ≥ 20 s avec temps.
+- Q2 (Nico) : sur l'échiquier, cliquer un coup lent amène à la position → repère ⏱️ sur ces coups dans la liste
+  des coups (déjà cliquable, `goTo`), temps envoyé par `stored_game`.
+- Découpage 01 / 02 / run live, OK Nico (2026-12-10).
+
+## Questions ouvertes
+(aucune)
+
+## §REPRISE
+Conception figée (OK Nico 2026-12-10). Prochaine étape : `/sprint-auto sprint 80`.
 
 ## Dettes ouvertes par le sprint 79
 

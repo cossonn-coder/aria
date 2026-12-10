@@ -1,0 +1,16 @@
+Sprint 80 — run live (Nico)
+
+Avant : sudo systemctl restart aria.service
+Logs : sudo journalctl -u aria -f -o cat
+
+1. Coller une partie AVEC horloges (%clk), nouvelle de préférence (une partie déjà en base sans horloge est réanalysée).
+   Attendu dans la légende de la courbe, sous 🎯 : « ⏱️ N coups lents (≥ 20 s) : 15...Ne4 35 s, … ».
+   Logs : chess_router OK, aucune trace ERROR.
+
+2. Ouvrir l'échiquier par le lien de la légende, onglet des coups.
+   Attendu : un repère ⏱️ suivi des secondes sur chaque coup de la ligne ⏱️ ; un clic sur ce coup affiche la position.
+
+3. Coller sur l'échiquier un PGN déjà envoyé avec horloges (ex. la partie sunilg14 du 2026-12-10).
+   Attendu : mêmes repères ⏱️ (réponse de fiche, log « board_game stored »).
+
+Critère de succès : ligne ⏱️ présente et complète, repères ⏱️ cliquables sur l'échiquier.
