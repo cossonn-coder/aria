@@ -1,6 +1,6 @@
-# Sprint 80
+# Sprint 80 — coups lents
 
-**Phase** : B figée — prête pour `/sprint-auto sprint 80`.
+**Phase** : close le 2026-12-10 (run live validé, tag `sprint-80`).
 **Branche** : `feat/sprint80-coups-lents`.
 
 ## Carte des tronçons
@@ -8,7 +8,7 @@
 |---|---|---|
 | 01 | `01_legende_coups_lents.md` : ligne ⏱️ des coups lents dans la légende Telegram | ✅ |
 | 02 | `02_echiquier_coups_lents.md` : repère ⏱️ cliquable dans la liste des coups de l'échiquier | ✅ |
-| 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
+| 03 | `03_run_live.txt` : run live (Nico) | ✅ |
 
 ## Sujet (Nico, 2026-12-10)
 Bilan d'une partie avec horloges : nombre de coups lents (⏱️). Échiquier : citer les coups de plus de 20 s.
@@ -21,18 +21,14 @@ Motif : du mal à trouver un coup potable sous pression du temps et de l'avantag
 - Clic sur le repère ⏱️ → position avant le coup (où Nico a réfléchi) ; clic sur le coup inchangé (Nico, 2026-12-10).
 - Découpage 01 / 02 / run live, OK Nico (2026-12-10).
 - Run live (Nico, 2026-12-10) : temps affiché AVANT le coup, légende (« 30 s 6.Bg5 ») et échiquier (« 6. ⏱️30 Bg5 »).
+- Run live 14:47-15:05 : ligne ⏱️ absente sans coup ≥ 20 s (mr_donking, MuhtarBey1), complète sur firat121
+  (6.Bg5 30 s, 10.Bd5 26 s) ; correctif d'ordre `318e8d2` puis OK Nico. Run live validé.
 
 ## Questions ouvertes
 (aucune)
 
 ## §REPRISE
-Conception figée (OK Nico 2026-12-10).
-Tronçon 01 ✅ (2026-12-10) : `slow_line` dans `chess_coach/clock.py`, appelée par `_curve_caption` après les
-lignes 🎯 ; temps via `summary.get("time_control")`. pytest 733 verts.
-Tronçon 02 ✅ (2026-12-10) : clé `slow` de `stored_game` (`interfaces/board_interface.py`, `move_times`,
-coups de Nico ≥ `_LONG_MIN`, int, None ailleurs) ; `game.slow` côté page, repère `⏱️35` cliquable après le coup
-dans `renderMoves` (clic → `goTo(i)`, position avant le coup). pytest 734 verts.
-Prochaine étape : tronçon 03 (run live, Nico).
+Sprint clos (2026-12-10). Aucune dette nouvelle. Suite : `docs/sprint81/00_etat.md`.
 
 ## Dettes ouvertes par le sprint 79
 
