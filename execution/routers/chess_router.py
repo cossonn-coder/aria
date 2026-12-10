@@ -30,7 +30,7 @@ import chess
 
 from chess_coach.analysis import analyze, is_gamble, new_targets, parse_pgn, split_pgn
 from chess_coach.board_reading import solve
-from chess_coach.clock import long_thinks, lost_on_time, move_times, time_line, verdict
+from chess_coach.clock import long_thinks, lost_on_time, move_times, slow_line, time_line, verdict
 from chess_coach.conversion import conversion_line, repeated_ideas, winning_period
 from chess_coach.explosive import is_brilliant
 from chess_coach.level import accuracy_rank, category
@@ -1151,6 +1151,10 @@ def _curve_caption(title: str, url: str | None, summary: dict, analysis, games: 
     nico, opp = move_counts(analysis.plies, color), move_counts(analysis.plies, opponent)
     lines = [f"{title} — {analysis.plies[-1].move_number} coups", _outcome_line(summary)]
     lines += _accuracy_lines(summary)
+    # Sprint 80 : coups lents de Nico (≥ 20 s), si la partie a des horloges.
+    slow = slow_line(analysis.plies, move_times(analysis.plies, summary.get("time_control")), color)
+    if slow:
+        lines.append(slow)
     cp_line = _cp_line(analysis, summary, games)
     if cp_line:
         lines.append(cp_line)

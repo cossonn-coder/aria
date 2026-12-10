@@ -1,7 +1,34 @@
-# Sprint 80
+# Sprint 80 — coups lents
 
-**Phase** : à concevoir (`/conception sprint 80`), sujet à choisir par Nico.
-**Branche** : à créer à l'ouverture.
+**Phase** : close le 2026-12-10 (run live validé, tag `sprint-80`).
+**Branche** : `feat/sprint80-coups-lents`.
+
+## Carte des tronçons
+| # | Tronçon | État |
+|---|---|---|
+| 01 | `01_legende_coups_lents.md` : ligne ⏱️ des coups lents dans la légende Telegram | ✅ |
+| 02 | `02_echiquier_coups_lents.md` : repère ⏱️ cliquable dans la liste des coups de l'échiquier | ✅ |
+| 03 | `03_run_live.txt` : run live (Nico) | ✅ |
+
+## Sujet (Nico, 2026-12-10)
+Bilan d'une partie avec horloges : nombre de coups lents (⏱️). Échiquier : citer les coups de plus de 20 s.
+Motif : du mal à trouver un coup potable sous pression du temps et de l'avantage, à accepter de ne pas jouer le meilleur.
+
+## Décisions arrêtées
+- Q1 (Nico) : ligne de légende qui identifie les coups lents d'un regard → liste complète des coups ≥ 20 s avec temps.
+- Q2 (Nico) : sur l'échiquier, cliquer un coup lent amène à la position → repère ⏱️ sur ces coups dans la liste
+  des coups (déjà cliquable, `goTo`), temps envoyé par `stored_game`.
+- Clic sur le repère ⏱️ → position avant le coup (où Nico a réfléchi) ; clic sur le coup inchangé (Nico, 2026-12-10).
+- Découpage 01 / 02 / run live, OK Nico (2026-12-10).
+- Run live (Nico, 2026-12-10) : temps affiché AVANT le coup, légende (« 30 s 6.Bg5 ») et échiquier (« 6. ⏱️30 Bg5 »).
+- Run live 14:47-15:05 : ligne ⏱️ absente sans coup ≥ 20 s (mr_donking, MuhtarBey1), complète sur firat121
+  (6.Bg5 30 s, 10.Bd5 26 s) ; correctif d'ordre `318e8d2` puis OK Nico. Run live validé.
+
+## Questions ouvertes
+(aucune)
+
+## §REPRISE
+Sprint clos (2026-12-10). Aucune dette nouvelle. Suite : `docs/sprint81/00_etat.md`.
 
 ## Dettes ouvertes par le sprint 79
 

@@ -845,10 +845,12 @@ function renderMoves() {
   $("mini").style.visibility = "hidden";
   let glued = true;
   // Un coup joué depuis fen ; numéro des noirs seulement si force.
-  const add = (fen, san, force, current, onClick, color) => {
+  // before : élément posé entre le numéro et le coup (repère ⏱️ d'un coup lent, sprint 80).
+  const add = (fen, san, force, current, onClick, color, before = null) => {
     const [, turn, , , , number] = fen.split(" ");
     if (!glued) box.append(" ");
     if (turn === "w" || force) box.append(`${number}${turn === "w" ? "." : "…"} `);
+    if (before) box.append(before, " ");
     const span = document.createElement("span");
     span.textContent = san;
     if (onClick) { span.className = "move"; span.addEventListener("click", onClick); }
@@ -887,8 +889,17 @@ function renderMoves() {
     box.append(")");
   };
   game.sans.forEach((san, i) => {
+    // Coup lent de Nico (sprint 80) : repère ⏱️ avant le coup, distinct de lui ; clic → position
+    // avant le coup, celle où Nico a réfléchi (le clic sur le coup garde la position après).
+    let mark = null;
+    if (game.slow[i]) {
+      mark = document.createElement("span");
+      mark.className = "move";
+      mark.textContent = `⏱️${game.slow[i]}`;
+      mark.addEventListener("click", () => goTo(i));
+    }
     add(game.fens[i], san, i === 0 || (line.length > 0 && i === start + 1),
-        !variant && i === shown - 1, () => goTo(i + 1), gameColors[i]);
+        !variant && i === shown - 1, () => goTo(i + 1), gameColors[i], mark);
     if (line.length && i === start) addVariant();
   });
   if (line.length && start === game.sans.length) addVariant();
@@ -1406,7 +1417,7 @@ async function loadGame(cursor = 0, curve = null) {
   // Miniatures et bilan : seulement pour une fiche stockée (curve de /stored), sprints 66 et 71.
   game = { start, sans, fens, played, headers, pgn, wins: null, message: "courbe en calcul…",
            minis: (curve && curve.minis) || [], report: (curve && curve.report) || "",
-           id: (curve && curve.id) || null };
+           id: (curve && curve.id) || null, slow: (curve && curve.slow) || [] };
   for (const kind in saved) { saved[kind].clear(); renderSaved(kind); }
   goTo(cursor);
   $("exercise").replaceChildren();
@@ -1427,6 +1438,7 @@ async function loadGame(cursor = 0, curve = null) {
       game.minis = curve.minis;
       game.report = curve.report || "";
       game.id = curve.id || null;
+      game.slow = curve.slow || [];
       renderMinis();
     }
   }

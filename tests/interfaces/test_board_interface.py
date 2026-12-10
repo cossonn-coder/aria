@@ -469,3 +469,17 @@ def test_feedback_writes_caption_of_mini(monkeypatch):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_stored_game_serves_slow_moves():
+    # Sprint 80, tronçon 02 : temps des coups de Nico ≥ 20 s par ply, None ailleurs.
+    from interfaces.board_interface import stored_game
+
+    base = {"win_before": 50, "win_after": 50, "loss": 0, "quality": "best", "best_san": "?"}
+    plies = [{**base, "color": "white", "uci": "e2e4", "clock": 598},
+             {**base, "color": "black", "uci": "e7e5", "clock": 560},
+             {**base, "color": "white", "uci": "g1f3", "clock": 563.4}]
+    fiche = {"id": "chess_game_x", "plies_json": json.dumps(plies), "nico_color": "white",
+             "time_control": "600"}
+    # Blancs : 600 → 598 (2 s), puis 598 → 563,4 (34,6 s) ; noirs : 40 s mais pas Nico.
+    assert stored_game(fiche, [])["slow"] == [None, None, 35]

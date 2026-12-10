@@ -26,6 +26,7 @@ import chess.pgn
 
 from chess_coach import difficulty
 from chess_coach.analysis import ENGINE_OPTIONS, _win, analyze_game, detect_color, parse_pgn
+from chess_coach.clock import _LONG_MIN, move_times
 from chess_coach.level import accuracy_rank, performance
 from chess_coach.live import FACTORS, EngineProxy, Superseded, analyse_pass, anticipate_pass
 from chess_coach.openings import detect_opening, opening_group
@@ -242,9 +243,14 @@ def stored_game(fiche: dict, games: list) -> dict:
     minis : miniatures rejouables de la fiche (sprint 66), [] pour les fiches antérieures.
     report : texte complet du bilan (report_text, sprint 71), "" pour les fiches antérieures.
     id : hash de la fiche (sans chess_game_), pour les retours 👍 / 👎 de la page (sprint 71).
+    slow : par ply, secondes (int) des coups de Nico à ≥ _LONG_MIN s, None ailleurs (sprint 80) ;
+    fiches sans clock → que des None.
     """
-    plies = [SimpleNamespace(**p) for p in json.loads(fiche["plies_json"])]
+    # clock absent des fiches antérieures aux horloges : None, comme dans slow_moves.
+    plies = [SimpleNamespace(**{"clock": None, **p}) for p in json.loads(fiche["plies_json"])]
     color = fiche["nico_color"]
+    slow = [round(t) if p.color == color and t is not None and t >= _LONG_MIN else None
+            for p, t in zip(plies, move_times(plies, fiche.get("time_control")))]
     other = "black" if color == "white" else "white"
     game = chess.pgn.Game()
     names = {color: "Nico", other: fiche.get("opponent") or "?"}
@@ -267,7 +273,7 @@ def stored_game(fiche: dict, games: list) -> dict:
             "mates": [None] * len(wins), "best": [p.best_san for p in plies] + [None],
             "history": game_history(game, plies, color, games),
             "minis": json.loads(fiche.get("minis_json") or "[]"),
-            "report": fiche.get("report_text") or "",
+            "report": fiche.get("report_text") or "", "slow": slow,
             "id": fiche["id"].removeprefix("chess_game_")}
 
 

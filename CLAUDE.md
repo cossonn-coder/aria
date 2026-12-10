@@ -184,7 +184,9 @@ l'échiquier, pions par phase (ligne 📊 du bilan, `/precision cp`). Dettes 78-
 Sprint 63 : live `docs/sprint63/02_run_live.txt` à jouer. Sprint 60 suspendu : `docs/sprint60/00_etat.md`.
 Sprint 79 clos le 2026-12-10 (tag `sprint-79`) : 🏁 « Défaite au temps », `/parties temps` (liste, coups lents ⏱️,
 bilan), partie sans aucun coup ni analysée ni enregistrée. Dettes 79-1, 79-2.
-Prochain : **sprint 80**, sujet à choisir, dettes dans `docs/sprint80/00_etat.md`.
+Sprint 80 clos le 2026-12-10 (tag `sprint-80`) : ligne ⏱️ des coups lents (≥ 20 s, temps avant le coup) dans la
+légende, repère ⏱️ cliquable sur l'échiquier (clic → position avant le coup). Aucune dette nouvelle.
+Prochain : **sprint 81**, sujet à choisir, dettes dans `docs/sprint81/00_etat.md`.
 État vivant du sprint : `docs/sprintN/00_etat.md` (dès qu'il existe),
 sinon le dernier kickoff. Tableau des dettes : dernier kickoff en date.
 
