@@ -8,6 +8,7 @@
 |---|---|---|
 | 01 | `01_bilan_et_liste.md` : 🏁 « Défaite au temps », `/parties temps` (liste + bilan) | ✅ |
 | 02 | `02_coups_lents.md` : `clock.slow_moves`, bloc ⏱️ sous la liste | ✅ |
+| 04 | `04_partie_sans_coup.md` : partie sans aucun coup refusée à l'import (avant le run live) | ⏳ |
 | 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
 
 ## Sujet (Nico, 2026-12-10)
@@ -31,6 +32,9 @@ au temps : ouvertures, position à la chute, précision, avantage → quel genre
   période gagnante, sprint 51).
 - Avantage final affiché en pions, signe échiquéen (+ blancs, − noirs), comme `/precision cp`.
 - Découpage 01 / 02 / run live, OK Nico pour figer (2026-12-10).
+
+- Écart au 2e coup entre 5 et 15 : 4e libellé « très bon coup » (Nico, 2026-12-10), ajouté au bloc ⏱️.
+- Partie sans aucun coup : non enregistrée (Nico, 2026-12-10) → tronçon 04, traité avant le run live.
 
 ## Questions ouvertes
 (aucune)

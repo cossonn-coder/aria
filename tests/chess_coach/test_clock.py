@@ -50,19 +50,22 @@ def test_time_line_lost_on_time():
 
 def test_slow_moves():
     # Nico blancs, Elo 1500, cadence 600 : 30 s en milieu (simple suffisait, Maia à sa portée),
-    # 25 s en finale (un seul coup tenait, Maia difficile), 5 s ignoré ; une fiche sans pendule.
+    # 25 s en finale (un seul coup tenait, Maia difficile), 5 s ignoré, 30 s en finale (très bon
+    # coup, écart 8) ; une fiche sans pendule.
     plies = [
         {"color": "white", "clock": 570, "phase": "middlegame", "loss": 2.0, "second_gap": 3.0, "difficulty": 1400},
         {"color": "black", "clock": 590, "phase": "middlegame", "loss": 0.0},
         {"color": "white", "clock": 545, "phase": "endgame", "loss": 0.0, "second_gap": 20.0, "difficulty": 1900},
         {"color": "black", "clock": 580, "phase": "endgame", "loss": 0.0},
         {"color": "white", "clock": 540, "phase": "endgame", "loss": 0.0},
+        {"color": "black", "clock": 575, "phase": "endgame", "loss": 0.0},
+        {"color": "white", "clock": 510, "phase": "endgame", "loss": 0.0, "second_gap": 8.0},
     ]
     with_clock = {"nico_color": "white", "elo_nico": 1500, "time_control": "600", "plies_json": json.dumps(plies)}
     without = {"nico_color": "white", "plies_json": json.dumps([{"color": "white", "phase": "opening", "loss": 0.0}])}
     s = slow_moves([with_clock, without])
-    assert s["games"] == 1 and s["count"] == 2
-    assert s["phases"] == {"middlegame": (1, 30.0), "endgame": (1, 25.0)}
-    assert (s["one"], s["several"], s["no_gap"]) == (1, 1, 0)
-    assert (s["easy"], s["hard"], s["other"]) == (1, 1, 0)
+    assert s["games"] == 1 and s["count"] == 3
+    assert s["phases"] == {"middlegame": (1, 30.0), "endgame": (2, 27.5)}
+    assert (s["one"], s["good"], s["several"], s["no_gap"]) == (1, 1, 1, 0)
+    assert (s["easy"], s["hard"], s["other"]) == (1, 1, 1)
     assert s["simple"] == 1

@@ -511,7 +511,8 @@ def _slow_moves_lines(games: list[dict]) -> list[str]:
     return [
         f"⏱️ Coups de {_LONG_MIN} s ou plus : {s['count']} [{s['games']} parties avec pendule sur {len(games)}]",
         f"Par phase : {phases}",
-        f"Un seul coup tenait {s['one']} · plusieurs coups {s['several']} · inconnu {s['no_gap']}",
+        f"Un seul coup tenait {s['one']} · très bon coup {s['good']} · plusieurs coups {s['several']} · "
+        f"inconnu {s['no_gap']}",
         f"Maia : à ta portée {s['easy']} · difficile {s['hard']} · autre {s['other']}",
         f"Un coup simple suffisait : {s['simple']} sur {s['count']}",
     ]

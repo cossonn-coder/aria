@@ -76,10 +76,10 @@ def verdict(p, elo: int | None) -> str:
 
 def slow_moves(games: list[dict]) -> dict:
     """Coups de Nico à ≥ _LONG_MIN s sur les fiches reçues (sprint 79) : effectifs et temps
-    moyen par phase, écart au 2e coup (un seul coup / plusieurs / sans second_gap), difficulté
+    moyen par phase, écart au 2e coup (un seul coup ≥ 15 / très bon coup 5-15 / plusieurs < 5 / sans second_gap), difficulté
     Maia vs elo_nico (mêmes marges que verdict), « un coup simple suffisait », parties avec pendule.
     Les clés absentes des fiches anciennes (clock, second_gap, difficulty) valent None."""
-    result = {"games": 0, "count": 0, "phases": {}, "one": 0, "several": 0, "no_gap": 0,
+    result = {"games": 0, "count": 0, "phases": {}, "one": 0, "good": 0, "several": 0, "no_gap": 0,
               "easy": 0, "hard": 0, "other": 0, "simple": 0}
     for game in games:
         plies = [SimpleNamespace(**{"clock": None, "second_gap": None, "difficulty": None, **p})
@@ -99,6 +99,9 @@ def slow_moves(games: list[dict]) -> dict:
                 result["several"] += 1
             elif p.second_gap >= 15:
                 result["one"] += 1
+            else:
+                # Entre 5 et 15 : un meilleur coup net, mais le 2e ne perd pas la partie.
+                result["good"] += 1
             if p.difficulty is not None and elo is not None and p.difficulty <= elo + _EASY_MARGIN:
                 result["easy"] += 1
             elif p.difficulty is not None and elo is not None and p.difficulty >= elo + _HARD_MARGIN:

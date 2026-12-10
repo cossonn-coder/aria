@@ -581,4 +581,4 @@ def test_time_losses_text_slow_moves_block():
     lines = meta_commands.time_losses_text([game]).splitlines()
     assert lines[2] == "⏱️ Coups de 20 s ou plus : 1 [1 parties avec pendule sur 1]"
     assert lines[3] == "Par phase : finale 1 (30 s)"
-    assert lines[4] == "Un seul coup tenait 0 · plusieurs coups 0 · inconnu 1"
+    assert lines[4] == "Un seul coup tenait 0 · très bon coup 0 · plusieurs coups 0 · inconnu 1"
