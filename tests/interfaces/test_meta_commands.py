@@ -566,7 +566,19 @@ def test_time_losses_text():
              _time_game("ibrahim854 won on time", 10.0),
              _time_game("ibrahim854 won by resignation", 10.0)]
     lines = meta_commands.time_losses_text(games).splitlines()
-    assert len(lines) == 5 and lines[2] == ""
+    assert len(lines) == 7 and lines[2] == "" and lines[4] == ""
+    assert lines[3].startswith("⏱️ Pendule absente")
     assert lines[0].startswith("Italian Game (noirs) · contre ibrahim854 (1308) · 38 coups · 🎯 69 % · fin −")
     assert lines[-2] == "Perdues au temps : 2 · gagnantes 1 · équilibrées 0 · perdantes 1"
     assert lines[-1] == "Ouvertures les plus touchées : Italian Game (noirs) 2"
+
+
+def test_time_losses_text_slow_moves_block():
+    game = _time_game("ibrahim854 won on time", 10.0)
+    plies = json.loads(game["plies_json"])
+    plies[0]["clock"], plies[1]["clock"] = 170, 150
+    game.update(plies_json=json.dumps(plies), time_control="180")
+    lines = meta_commands.time_losses_text([game]).splitlines()
+    assert lines[2] == "⏱️ Coups de 20 s ou plus : 1 [1 parties avec pendule sur 1]"
+    assert lines[3] == "Par phase : finale 1 (30 s)"
+    assert lines[4] == "Un seul coup tenait 0 · plusieurs coups 0 · inconnu 1"

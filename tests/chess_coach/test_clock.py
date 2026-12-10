@@ -3,8 +3,10 @@
 # Temps d'une partie avec horloges (sprint 51, tronçon 03) : temps par coup,
 # réflexions longues, verdict et ligne Temps écrits par le code.
 
+import json
+
 from chess_coach.analysis import PlyAnalysis
-from chess_coach.clock import long_thinks, move_times, time_line, verdict
+from chess_coach.clock import long_thinks, move_times, slow_moves, time_line, verdict
 
 _FEN = "8/8/8/4k3/8/8/1P6/4K3 w - - 0 1"
 
@@ -44,3 +46,23 @@ def test_time_line_lost_on_time():
                      "dusha28 a gagné au temps", "600")
     assert line == ("⏱️ Temps : toi 20,0 s par coup, adversaire 7,5 s. "
                     "Réflexions de 20 s ou plus : 1.b3 30 s. Perdu au temps.")
+
+
+def test_slow_moves():
+    # Nico blancs, Elo 1500, cadence 600 : 30 s en milieu (simple suffisait, Maia à sa portée),
+    # 25 s en finale (un seul coup tenait, Maia difficile), 5 s ignoré ; une fiche sans pendule.
+    plies = [
+        {"color": "white", "clock": 570, "phase": "middlegame", "loss": 2.0, "second_gap": 3.0, "difficulty": 1400},
+        {"color": "black", "clock": 590, "phase": "middlegame", "loss": 0.0},
+        {"color": "white", "clock": 545, "phase": "endgame", "loss": 0.0, "second_gap": 20.0, "difficulty": 1900},
+        {"color": "black", "clock": 580, "phase": "endgame", "loss": 0.0},
+        {"color": "white", "clock": 540, "phase": "endgame", "loss": 0.0},
+    ]
+    with_clock = {"nico_color": "white", "elo_nico": 1500, "time_control": "600", "plies_json": json.dumps(plies)}
+    without = {"nico_color": "white", "plies_json": json.dumps([{"color": "white", "phase": "opening", "loss": 0.0}])}
+    s = slow_moves([with_clock, without])
+    assert s["games"] == 1 and s["count"] == 2
+    assert s["phases"] == {"middlegame": (1, 30.0), "endgame": (1, 25.0)}
+    assert (s["one"], s["several"], s["no_gap"]) == (1, 1, 0)
+    assert (s["easy"], s["hard"], s["other"]) == (1, 1, 0)
+    assert s["simple"] == 1

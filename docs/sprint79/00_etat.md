@@ -7,7 +7,7 @@
 | # | Tronçon | État |
 |---|---|---|
 | 01 | `01_bilan_et_liste.md` : 🏁 « Défaite au temps », `/parties temps` (liste + bilan) | ✅ |
-| 02 | `02_coups_lents.md` : `clock.slow_moves`, bloc ⏱️ sous la liste | ⏳ |
+| 02 | `02_coups_lents.md` : `clock.slow_moves`, bloc ⏱️ sous la liste | ✅ |
 | 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
 
 ## Sujet (Nico, 2026-12-10)
@@ -36,7 +36,11 @@ au temps : ouvertures, position à la chute, précision, avantage → quel genre
 (aucune)
 
 ## §REPRISE
-Tronçon 01 fait (726 tests verts) : `_outcome_line` dit « au temps », `parse_period_args` rend un 6-uplet (`time_loss`), `meta_commands.time_losses_text` (bilan en dernier, ligne vide où insérer le bloc ⏱️ du 02), branche `temps` de `_cmd_parties` avant `pire`. Prochaine étape : tronçon 02, puis run live par Nico.
+Tronçon 01 fait (726 tests verts) : `_outcome_line` dit « au temps », `parse_period_args` rend un 6-uplet (`time_loss`), `meta_commands.time_losses_text` (bilan en dernier, ligne vide où insérer le bloc ⏱️ du 02), branche `temps` de `_cmd_parties` avant `pire`. 
+Tronçon 02 fait (728 tests verts) : `clock.slow_moves(games)` (clés absentes des fiches anciennes = None),
+bloc ⏱️ de `time_losses_text` entre la liste et le bilan, encadré de lignes vides. Écart de comptage à arbitrer :
+`second_gap` entre 5 et 15 n'est compté ni « un seul coup » ni « plusieurs » ni « inconnu » (kickoff suivi à la
+lettre), la ligne ne somme donc pas au total. Prochaine étape : run live par Nico (`03_run_live.txt`).
 
 ## Dettes ouvertes par le sprint 78
 

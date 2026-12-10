@@ -14,7 +14,7 @@ import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from chess_coach.clock import lost_on_time
+from chess_coach.clock import _LONG_MIN, lost_on_time, slow_moves
 from chess_coach.conversion import _WIN_MIN
 from chess_coach.level import performance
 from chess_coach import player_stats
@@ -496,9 +496,30 @@ def _final_state(game: dict, plies: list) -> str:
     return "perdantes" if win <= 100 - _WIN_MIN else "équilibrées"
 
 
+_PHASE_FR = {"opening": "ouverture", "middlegame": "milieu", "endgame": "finale"}
+
+
+def _slow_moves_lines(games: list[dict]) -> list[str]:
+    """Bloc ⏱️ : coups de Nico à ≥ _LONG_MIN s sur les parties perdues au temps avec pendule."""
+    s = slow_moves(games)
+    if not s["games"]:
+        return ["⏱️ Pendule absente : colle le PGN avec %clk pour voir les coups lents."]
+    if not s["count"]:
+        return [f"⏱️ Aucun coup de {_LONG_MIN} s ou plus [{s['games']} parties avec pendule]"]
+    phases = " · ".join(f"{label} {s['phases'][phase][0]} ({s['phases'][phase][1]:.0f} s)"
+                        for phase, label in _PHASE_FR.items() if phase in s["phases"])
+    return [
+        f"⏱️ Coups de {_LONG_MIN} s ou plus : {s['count']} [{s['games']} parties avec pendule sur {len(games)}]",
+        f"Par phase : {phases}",
+        f"Un seul coup tenait {s['one']} · plusieurs coups {s['several']} · inconnu {s['no_gap']}",
+        f"Maia : à ta portée {s['easy']} · difficile {s['hard']} · autre {s['other']}",
+        f"Un coup simple suffisait : {s['simple']} sur {s['count']}",
+    ]
+
+
 def time_losses_text(games: list[dict], period: str = "all", today: str | None = None, link=None) -> str:
     """/parties temps : parties perdues au temps de la période, la plus ancienne d'abord (lignes
-    cliquables avec link), puis le bilan en dernier : états à la chute et ouvertures les plus touchées."""
+    cliquables avec link), puis le bloc ⏱️ des coups lents, puis le bilan en dernier : états à la chute et ouvertures les plus touchées."""
     games = [g for g in _in_period(games, period, today)
              if lost_on_time(g.get("outcome"), g.get("termination"))]
     if not games:
@@ -507,6 +528,8 @@ def time_losses_text(games: list[dict], period: str = "all", today: str | None =
     plies = [player_stats._plies(g) for g in games]
     lines = [_time_loss_line(g, p, link) for g, p in zip(games, plies)]
     states = [_final_state(g, p) for g, p in zip(games, plies)]
+    lines.append("")
+    lines += [_esc(line, link) for line in _slow_moves_lines(games)]
     lines.append("")
     lines.append(_esc(f"Perdues au temps : {len(games)} · " + " · ".join(
         f"{state} {states.count(state)}" for state in ("gagnantes", "équilibrées", "perdantes")), link))
