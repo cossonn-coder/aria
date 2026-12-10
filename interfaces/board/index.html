@@ -889,6 +889,15 @@ function renderMoves() {
   game.sans.forEach((san, i) => {
     add(game.fens[i], san, i === 0 || (line.length > 0 && i === start + 1),
         !variant && i === shown - 1, () => goTo(i + 1), gameColors[i]);
+    // Coup lent de Nico (sprint 80) : repère ⏱️ distinct du coup ; clic → position avant le coup,
+    // celle où Nico a réfléchi (le clic sur le coup garde la position après).
+    if (game.slow[i]) {
+      const mark = document.createElement("span");
+      mark.className = "move";
+      mark.textContent = `⏱️${game.slow[i]}`;
+      mark.addEventListener("click", () => goTo(i));
+      box.append(" ", mark);
+    }
     if (line.length && i === start) addVariant();
   });
   if (line.length && start === game.sans.length) addVariant();
@@ -1406,7 +1415,7 @@ async function loadGame(cursor = 0, curve = null) {
   // Miniatures et bilan : seulement pour une fiche stockée (curve de /stored), sprints 66 et 71.
   game = { start, sans, fens, played, headers, pgn, wins: null, message: "courbe en calcul…",
            minis: (curve && curve.minis) || [], report: (curve && curve.report) || "",
-           id: (curve && curve.id) || null };
+           id: (curve && curve.id) || null, slow: (curve && curve.slow) || [] };
   for (const kind in saved) { saved[kind].clear(); renderSaved(kind); }
   goTo(cursor);
   $("exercise").replaceChildren();
@@ -1427,6 +1436,7 @@ async function loadGame(cursor = 0, curve = null) {
       game.minis = curve.minis;
       game.report = curve.report || "";
       game.id = curve.id || null;
+      game.slow = curve.slow || [];
       renderMinis();
     }
   }

@@ -7,7 +7,7 @@
 | # | Tronçon | État |
 |---|---|---|
 | 01 | `01_legende_coups_lents.md` : ligne ⏱️ des coups lents dans la légende Telegram | ✅ |
-| 02 | `02_echiquier_coups_lents.md` : repère ⏱️ cliquable dans la liste des coups de l'échiquier | ⏳ |
+| 02 | `02_echiquier_coups_lents.md` : repère ⏱️ cliquable dans la liste des coups de l'échiquier | ✅ |
 | 03 | `03_run_live.txt` : run live (Nico) | ⏳ |
 
 ## Sujet (Nico, 2026-12-10)
@@ -27,7 +27,11 @@ Motif : du mal à trouver un coup potable sous pression du temps et de l'avantag
 ## §REPRISE
 Conception figée (OK Nico 2026-12-10).
 Tronçon 01 ✅ (2026-12-10) : `slow_line` dans `chess_coach/clock.py`, appelée par `_curve_caption` après les
-lignes 🎯 ; temps via `summary.get("time_control")`. pytest 733 verts. Prochaine étape : tronçon 02 (échiquier).
+lignes 🎯 ; temps via `summary.get("time_control")`. pytest 733 verts.
+Tronçon 02 ✅ (2026-12-10) : clé `slow` de `stored_game` (`interfaces/board_interface.py`, `move_times`,
+coups de Nico ≥ `_LONG_MIN`, int, None ailleurs) ; `game.slow` côté page, repère `⏱️35` cliquable après le coup
+dans `renderMoves` (clic → `goTo(i)`, position avant le coup). pytest 734 verts.
+Prochaine étape : tronçon 03 (run live, Nico).
 
 ## Dettes ouvertes par le sprint 79
 
