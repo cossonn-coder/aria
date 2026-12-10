@@ -482,6 +482,16 @@ def test_precision_centipions_sorted_by_nico_advantage():
     assert [line.split(" : ")[0] for line in lines] == ["Dutch Defense (blancs)", "Caro-Kann Defense (noirs)"]
 
 
+def test_precision_centipions_sort_word():
+    """/precision cp milieu : tri sur le milieu (−5.97 pour Nico blancs, +5.97 donc avantage noirs pour Nico
+    noirs) : la ligne noirs passe devant ; le mot n'est pas pris pour un nom d'ouverture."""
+    black = {**_cp_game(), "opening_group": "Caro-Kann Defense", "nico_color": "black"}
+    games = [_cp_game() for _ in range(5)] + [dict(black) for _ in range(5)]
+    axis, query, color, period, _, worst = meta_commands.parse_precision_args(["cp", "milieu"])
+    lines = meta_commands.precision_text(games, axis, query, color, period, worst=worst).splitlines()
+    assert [line.split(" : ")[0] for line in lines] == ["Caro-Kann Defense (noirs)", "Dutch Defense (blancs)"]
+
+
 # ── Sprint 74 : option « pire » ──────────────────────────────────────────────
 
 def test_parse_pire_anywhere():

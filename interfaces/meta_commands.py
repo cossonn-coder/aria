@@ -768,7 +768,7 @@ def no_fact_text(number: int) -> str:
 # secondes, le handler appelle precision_text via asyncio.to_thread).
 
 COMMANDS["precision"] = ("Précision vous / adversaires (/precision [ouverture|phase|structure|tactique|finale|centipions] "
-                         "[nom] [blancs|noirs] [jour|semaine|mois|année|tout] [rapide|blitz|longue])")
+                         "[fin|ouverture|milieu|finale (tri de cp)] [nom] [blancs|noirs] [jour|semaine|mois|année|tout] [rapide|blitz|longue])")
 
 PRECISION_AXES = ("ouverture", "phase", "structure", "tactique", "finale", "centipions")
 # Alias d'axe (sprint 78) : « cp » = « centipions ».
@@ -833,14 +833,17 @@ def _rows_text(rows: list, unit: str, precision: bool = True) -> list[str]:
 
 # Libellés de l'axe centipions (sprint 78) : fin de partie puis phases, ordre d'affichage et de tri.
 _CP_LABELS = {"final": "fin", "opening": "ouverture", "middlegame": "milieu", "endgame": "finale"}
+# Mot de tri de /precision cp (Nico, 2026-12-10) → clé de _CP_LABELS, triée en premier.
+_CP_SORT_WORDS = {"fin": "final", "ouverture": "opening", "ouvertures": "opening", "milieu": "middlegame",
+                  "finale": "endgame"}
 
 
-def _cp_lines(games: list[dict]) -> list[str]:
+def _cp_lines(games: list[dict], sort_key: str = "final") -> list[str]:
     """/precision centipions : une ligne par (ouverture, couleur de Nico), pions moyens par phase
     (+ blancs, − noirs ; ni adv., ni écart, ni note) ; lignes de moins de PRECISION_MIN_N parties
     masquées et comptées, fiches sans ouverture ignorées. Tri décroissant sur l'avantage de Nico
-    (valeur inversée avec les noirs, pour classer les deux couleurs ensemble) : fin, puis ouverture,
-    milieu, finale en cas d'égalité ; valeur absente en bas."""
+    (valeur inversée avec les noirs, pour classer les deux couleurs ensemble) : sort_key d'abord, puis
+    les autres valeurs dans l'ordre fin, ouverture, milieu, finale en cas d'égalité ; valeur absente en bas."""
     by_key = {}
     for game in games:
         if game.get("opening"):
@@ -852,7 +855,8 @@ def _cp_lines(games: list[dict]) -> list[str]:
             continue
         stats = player_stats.cp_stats(rows)
         sign = 1 if color == "white" else -1
-        key = tuple(sign * stats[k].value if stats[k].value is not None else float("-inf") for k in _CP_LABELS)
+        order = [sort_key] + [k for k in _CP_LABELS if k != sort_key]
+        key = tuple(sign * stats[k].value if stats[k].value is not None else float("-inf") for k in order)
         phases = " · ".join(f"{label} {player_stats.signed_cp(stats[k].value) if stats[k].value is not None else '—'}"
                             for k, label in _CP_LABELS.items())
         shown.append((key, f"{group} ({_COLOR_FR[color]}) : {phases} {_count(len(rows), 'partie')}"))
@@ -944,6 +948,15 @@ def precision_text(games: list[dict], axis: str | None = "ouverture", query: str
     games = _in_period(games, period, today)
     if color:
         games = [g for g in games if g.get("nico_color") == color]
+    sort_key = "final"
+    if axis == "centipions":
+        # Mot de tri (fin|ouverture|milieu|finale) retiré de la requête d'ouverture.
+        words = query.split()
+        found = next((w for w in words if _plain(w) in _CP_SORT_WORDS), None)
+        if found:
+            sort_key = _CP_SORT_WORDS[_plain(found)]
+            words.remove(found)
+            query = " ".join(words)
     if query:
         group, error = _match_group(games, query)
         if error:
@@ -968,7 +981,7 @@ def precision_text(games: list[dict], axis: str | None = "ouverture", query: str
         return "\n".join(_rows_text(ordered(_structure_rows(games)), "coup")) or NO_PRECISION_GAMES
     if axis == "centipions":
         # « pire » ignoré : même sortie (kickoff sprint 78).
-        return "\n".join(_cp_lines(games))
+        return "\n".join(_cp_lines(games, sort_key))
     if axis == "tactique":
         themes = player_stats.tactic_stats(games)
         if worst:
