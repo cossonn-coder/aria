@@ -832,17 +832,27 @@ def _rows_text(rows: list, unit: str, precision: bool = True) -> list[str]:
 
 
 # Libellés de l'axe centipions (sprint 78), ordre des phases.
-_CP_LABELS = {"opening": "Sortie d'ouverture", "middlegame": "Plus gros swing du milieu",
-              "endgame": "Variation en finale"}
+_CP_LABELS = {"opening": "ouverture", "middlegame": "milieu", "endgame": "finale"}
 
 
 def _cp_lines(games: list[dict]) -> list[str]:
-    """/precision centipions : moyenne par phase de Nico seul (ni adv., ni écart, ni note) ;
-    lignes sous le seuil masquées et comptées."""
-    stats = player_stats.cp_stats(games)
-    shown = [(label, stats[k]) for k, label in _CP_LABELS.items() if stats[k].n >= PRECISION_MIN_N]
-    lines = [f"{label} : {player_stats.signed_cp(m.value)} cp {_count(m.n, 'partie')}" for label, m in shown]
-    return lines + _masked_line(len(_CP_LABELS) - len(shown))
+    """/precision centipions : une ligne par (ouverture, couleur de Nico), pions moyens par phase
+    (+ blancs, − noirs ; ni adv., ni écart, ni note) ; lignes de moins de PRECISION_MIN_N parties
+    masquées et comptées, fiches sans ouverture ignorées."""
+    by_key = {}
+    for game in games:
+        if game.get("opening"):
+            by_key.setdefault((game_opening_group(game), game["nico_color"]), []).append(game)
+    lines, masked = [], 0
+    for (group, color), rows in sorted(by_key.items()):
+        if len(rows) < PRECISION_MIN_N:
+            masked += 1
+            continue
+        stats = player_stats.cp_stats(rows)
+        phases = " · ".join(f"{label} {player_stats.signed_cp(stats[k].value) if stats[k].value is not None else '—'}"
+                            for k, label in _CP_LABELS.items())
+        lines.append(f"{group} ({_COLOR_FR[color]}) : {phases} {_count(len(rows), 'partie')}")
+    return (lines + _masked_line(masked)) or [NO_PRECISION_GAMES]
 
 
 def _tactic_lines(themes: list) -> list[str]:

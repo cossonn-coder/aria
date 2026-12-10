@@ -297,16 +297,17 @@ def _cp(win: float) -> float:
     return max(-_CP_CLAMP, min(_CP_CLAMP, cp))
 
 
-def game_cp(plies: list, nico_color: str) -> dict:
-    """Centipions d'une partie par phase, point de vue de Nico (sprint 78) :
+def game_cp(plies: list) -> dict:
+    """Centipions d'une partie par phase, convention échiquéenne : + avantage blancs, − avantage noirs
+    (sprint 78) :
     "opening" = cp à la sortie d'ouverture − cp de départ (None sans demi-coup d'ouverture) ;
     "middlegame" = (variation signée de plus grande valeur absolue sur un demi-coup de milieu, move_number) ;
     "endgame" = cp après le dernier demi-coup − cp à l'entrée en finale. None si la phase manque."""
     def before(p):
-        return _cp(p.win_before if p.color == nico_color else 100 - p.win_before)
+        return _cp(p.win_before if p.color == "white" else 100 - p.win_before)
 
     def after(p):
-        return _cp(p.win_after if p.color == nico_color else 100 - p.win_after)
+        return _cp(p.win_after if p.color == "white" else 100 - p.win_after)
 
     exit_ply = next((p for p in plies if p.phase != "opening"), None)
     started = bool(plies) and plies[0].phase == "opening"
@@ -320,10 +321,11 @@ def game_cp(plies: list, nico_color: str) -> dict:
 
 def cp_stats(games: list) -> dict:
     """{phase: Mean} des centipions de game_cp sur les fiches où la valeur existe
-    (milieu : moyenne des variations signées)."""
+    (milieu : moyenne des variations signées). Les appelants passent des fiches d'une même
+    ouverture et d'une même couleur de Nico : sinon les signes blancs/noirs s'annulent."""
     values = {phase: [] for phase in _PHASES}
     for game in games:
-        cp = game_cp(_plies(game), game["nico_color"])
+        cp = game_cp(_plies(game))
         for phase in _PHASES:
             if cp[phase] is not None:
                 values[phase].append(cp[phase][0] if phase == "middlegame" else cp[phase])
@@ -331,6 +333,7 @@ def cp_stats(games: list) -> dict:
 
 
 def signed_cp(value: float) -> str:
-    """Centipions arrondis à l'entier, signe toujours affiché, vrai signe moins : « +35 », « −420 »."""
-    cp = round(value)
-    return ("+" if cp >= 0 else "−") + str(abs(cp))
+    """Centipions affichés en pions à 2 décimales, signe toujours affiché, vrai signe moins :
+    « +0.35 », « −4.20 »."""
+    pawns = round(value / 100, 2)
+    return ("+" if pawns >= 0 else "−") + f"{abs(pawns):.2f}"

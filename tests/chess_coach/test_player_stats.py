@@ -91,7 +91,7 @@ def test_game_cp_three_phases():
             ("white", 3, "endgame", 25, 50), ("black", 3, "endgame", 50, 50)]
     plies = [SimpleNamespace(color=c, move_number=m, phase=ph, win_before=wb, win_after=wa)
              for c, m, ph, wb, wa in rows]
-    cp = game_cp(plies, "white")
+    cp = game_cp(plies)
     assert _cp(50) == 0
     assert cp["opening"] == pytest.approx(_cp(75))
     assert cp["middlegame"] == (pytest.approx(-2 * _cp(75)), 2)

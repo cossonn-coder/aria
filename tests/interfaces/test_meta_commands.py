@@ -467,12 +467,10 @@ def _cp_game():
 
 
 def test_precision_centipions_axis():
-    """Sprint 78 : axe centipions (alias cp), Nico seul, signe toujours affiché."""
+    """Sprint 78 : axe centipions (alias cp), une ligne par ouverture et couleur, en pions, + blancs / − noirs."""
     assert meta_commands.parse_precision_args(["cp"])[0] == "centipions"
     lines = meta_commands.precision_text([_cp_game() for _ in range(5)], axis="centipions").splitlines()
-    assert lines == ["Sortie d'ouverture : +298 cp [5 parties]",
-                     "Plus gros swing du milieu : −597 cp [5 parties]",
-                     "Variation en finale : +298 cp [5 parties]"]
+    assert lines == ["Dutch Defense (blancs) : ouverture +2.98 · milieu −5.97 · finale +2.98 [5 parties]"]
 
 
 # ── Sprint 74 : option « pire » ──────────────────────────────────────────────

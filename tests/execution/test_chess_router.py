@@ -499,7 +499,7 @@ def test_entries_move_to_captions(monkeypatch, tmp_path, saved):
     assert len(result["images"]) == 1 and result["images"][0]["path"].endswith("_curve.png")
     assert result["images"][0]["caption"] == (
         "Partie contre Ami — 19 coups\n🏁 Issue inconnue\n🎯 Précision : toi 0 % (1307)\n"
-        "📊 cp : milieu −230 au coup 17 (moy. +0)\ntoi · adversaire\n"
+        "📊 pions : milieu +2.30 au coup 17\ntoi · adversaire\n"
         "📖 Théorie 0 · 0\n💥 Brillants 0 · 0\n🔵 Meilleurs 0 · 0\n✳️ Excellents 0 · 0\n⚪ Bons 0 · 0\n"
         "🩷 Imprécisions 0 · 0\n🔴 Erreurs 1 · 0\n❓ Manqués 1 · 0\n⚫ Gaffes 0 · 0\n"
         "Ouverture — · Tactique — · Stratégie 🔴\nMilieu 🔴 · Finale —\n"
@@ -1360,11 +1360,14 @@ def test_curve_caption_outcome_line():
 
 
 def test_curve_caption_cp_line():
-    """Sprint 78 : ligne 📊 des centipions de la partie, moyenne sur les fiches."""
-    summary = {"outcome": "win", "result": "1-0", "accuracy": None}
+    """Sprint 78 : ligne 📊 en pions (+ blancs, − noirs), moyenne sur les fiches de même ouverture et couleur."""
+    summary = {"outcome": "win", "result": "1-0", "accuracy": None, "opening": "x",
+               "opening_group": "Dutch Defense", "nico_color": "black"}
     analysis = GameAnalysis(headers={}, nico_color="black", color_source="header",
                             plies=[_ply(1, 17, "Ng4+", "d6", "d7d6")], critical=[])
-    games = [{"nico_color": "black", "plies_json": json.dumps(
-        [{"color": "black", "move_number": 17, "phase": "middlegame", "win_before": 50.0, "win_after": 30.0}])}]
+    games = [{"opening": "x", "opening_group": "Dutch Defense", "nico_color": color, "plies_json": json.dumps(
+        [{"color": color, "move_number": 17, "phase": "middlegame", "win_before": 50.0, "win_after": 30.0}])}
+        for color in ("black", "white")]
     caption = chess_router_mod._curve_caption("Partie contre Ami", None, summary, analysis, games)
-    assert "📊 cp : milieu −230 au coup 17 (moy. −230)" in caption
+    # Nico noirs perd 20 % : avantage blancs ; la fiche où Nico a les blancs est exclue de la moyenne.
+    assert "📊 pions : milieu +2.30 au coup 17 (moy. +2.30)" in caption

@@ -1109,12 +1109,16 @@ def _outcome_line(summary: dict) -> str:
 _CP_PHASES_FR = {"opening": "ouverture", "middlegame": "milieu", "endgame": "finale"}
 
 
-def _cp_line(analysis, games: list | None) -> str | None:
-    """Ligne 📊 (sprint 78) : centipions de la partie par phase, point de vue de Nico, et
-    moyenne sur toutes les fiches (« (moy. …) » omis sans fiches ou sans moyenne).
-    Phase absente : segment omis ; aucune phase : None."""
-    values = game_cp(analysis.plies, analysis.nico_color)
-    means = cp_stats(games) if games is not None else {}
+def _cp_line(analysis, summary: dict, games: list | None) -> str | None:
+    """Ligne 📊 (sprint 78) : pions de la partie par phase (+ blancs, − noirs), et moyenne sur les
+    fiches de même ouverture et même couleur de Nico (« (moy. …) » omis sans ouverture, sans fiches
+    ou sans moyenne). Phase absente : segment omis ; aucune phase : None."""
+    values = game_cp(analysis.plies)
+    means = {}
+    if games is not None and summary["opening"]:
+        group, color = game_opening_group(summary), summary["nico_color"]
+        means = cp_stats([g for g in games if g.get("opening") and g.get("nico_color") == color
+                          and game_opening_group(g) == group])
     segments = []
     for phase, label in _CP_PHASES_FR.items():
         value = values[phase]
@@ -1129,14 +1133,14 @@ def _cp_line(analysis, games: list | None) -> str | None:
         if mean is not None and mean.value is not None:
             segment += f" (moy. {signed_cp(mean.value)})"
         segments.append(segment)
-    return "📊 cp : " + " · ".join(segments) if segments else None
+    return "📊 pions : " + " · ".join(segments) if segments else None
 
 
 def _curve_caption(title: str, url: str | None, summary: dict, analysis, games: list | None = None) -> str:
     """
     Légende de la courbe, seule image envoyée (sprint 71). Sprint 73 : que des chiffres,
     le texte du LLM reste dans l'échiquier. Titre et nombre de coups, issue (sprint 78), précision des deux
-    camps, centipions par phase (ligne 📊, sprint 78, moyennes sur `games`), coups par catégorie
+    camps, pions par phase (ligne 📊, sprint 78, moyennes sur `games` de même ouverture et couleur), coups par catégorie
     « toi · adversaire », notes de Nico par axe (icône de catégorie de coup), puis la ligne du
     lien vers l'échiquier si `url` est connue.
     """
@@ -1145,7 +1149,7 @@ def _curve_caption(title: str, url: str | None, summary: dict, analysis, games: 
     nico, opp = move_counts(analysis.plies, color), move_counts(analysis.plies, opponent)
     lines = [f"{title} — {analysis.plies[-1].move_number} coups", _outcome_line(summary)]
     lines += _accuracy_lines(summary)
-    cp_line = _cp_line(analysis, games)
+    cp_line = _cp_line(analysis, summary, games)
     if cp_line:
         lines.append(cp_line)
     lines.append("toi · adversaire")
