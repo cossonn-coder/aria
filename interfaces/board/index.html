@@ -845,10 +845,12 @@ function renderMoves() {
   $("mini").style.visibility = "hidden";
   let glued = true;
   // Un coup joué depuis fen ; numéro des noirs seulement si force.
-  const add = (fen, san, force, current, onClick, color) => {
+  // before : élément posé entre le numéro et le coup (repère ⏱️ d'un coup lent, sprint 80).
+  const add = (fen, san, force, current, onClick, color, before = null) => {
     const [, turn, , , , number] = fen.split(" ");
     if (!glued) box.append(" ");
     if (turn === "w" || force) box.append(`${number}${turn === "w" ? "." : "…"} `);
+    if (before) box.append(before, " ");
     const span = document.createElement("span");
     span.textContent = san;
     if (onClick) { span.className = "move"; span.addEventListener("click", onClick); }
@@ -887,17 +889,17 @@ function renderMoves() {
     box.append(")");
   };
   game.sans.forEach((san, i) => {
-    add(game.fens[i], san, i === 0 || (line.length > 0 && i === start + 1),
-        !variant && i === shown - 1, () => goTo(i + 1), gameColors[i]);
-    // Coup lent de Nico (sprint 80) : repère ⏱️ distinct du coup ; clic → position avant le coup,
-    // celle où Nico a réfléchi (le clic sur le coup garde la position après).
+    // Coup lent de Nico (sprint 80) : repère ⏱️ avant le coup, distinct de lui ; clic → position
+    // avant le coup, celle où Nico a réfléchi (le clic sur le coup garde la position après).
+    let mark = null;
     if (game.slow[i]) {
-      const mark = document.createElement("span");
+      mark = document.createElement("span");
       mark.className = "move";
       mark.textContent = `⏱️${game.slow[i]}`;
       mark.addEventListener("click", () => goTo(i));
-      box.append(" ", mark);
     }
+    add(game.fens[i], san, i === 0 || (line.length > 0 && i === start + 1),
+        !variant && i === shown - 1, () => goTo(i + 1), gameColors[i], mark);
     if (line.length && i === start) addVariant();
   });
   if (line.length && start === game.sans.length) addVariant();

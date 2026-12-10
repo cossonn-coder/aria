@@ -1370,7 +1370,7 @@ def test_curve_caption_slow_line():
                             plies=[first, second], critical=[])
     lines = chess_router_mod._curve_caption("Partie contre Ami", None, summary, analysis).split("\n")
     assert lines[2].startswith("🎯 Précision : toi 80 %")
-    assert lines[3] == "⏱️ 1 coup lent (≥ 20 s) : 1...a6 30 s"
+    assert lines[3] == "⏱️ 1 coup lent (≥ 20 s) : 30 s 1...a6"
 
 
 def test_outcome_line_lost_on_time():

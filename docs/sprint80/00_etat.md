@@ -20,6 +20,7 @@ Motif : du mal à trouver un coup potable sous pression du temps et de l'avantag
   des coups (déjà cliquable, `goTo`), temps envoyé par `stored_game`.
 - Clic sur le repère ⏱️ → position avant le coup (où Nico a réfléchi) ; clic sur le coup inchangé (Nico, 2026-12-10).
 - Découpage 01 / 02 / run live, OK Nico (2026-12-10).
+- Run live (Nico, 2026-12-10) : temps affiché AVANT le coup, légende (« 30 s 6.Bg5 ») et échiquier (« 6. ⏱️30 Bg5 »).
 
 ## Questions ouvertes
 (aucune)

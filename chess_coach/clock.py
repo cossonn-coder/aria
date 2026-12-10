@@ -183,14 +183,14 @@ def time_line(plies: list, times: list, nico_color: str, period: list | None,
 
 def slow_line(plies: list, times: list, nico_color: str) -> str | None:
     """Ligne ⏱️ de la légende Telegram (sprint 80) : tous les coups de Nico à ≥ 20 s, ordre
-    chronologique (même filtre que time_line). None sans horloge ou sans coup lent."""
+    chronologique, temps avant le coup (même filtre que time_line). None sans horloge ou sans coup lent."""
     slow = [(p, t) for p, t in zip(plies, times)
             if p.color == nico_color and t is not None and t >= _LONG_MIN]
     if not slow:
         return None
     noun = "coup lent" if len(slow) == 1 else "coups lents"
     return (f"⏱️ {len(slow)} {noun} (≥ {_LONG_MIN} s) : "
-            + ", ".join(f"{_label(p)} {t:.0f} s" for p, t in slow))
+            + ", ".join(f"{t:.0f} s {_label(p)}" for p, t in slow))
 
 
 def long_thinks_text(thinks: list) -> str | None:

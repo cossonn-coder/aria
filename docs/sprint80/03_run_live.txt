@@ -4,7 +4,7 @@ Avant : sudo systemctl restart aria.service
 Logs : sudo journalctl -u aria -f -o cat
 
 1. Coller une partie AVEC horloges (%clk), nouvelle de préférence (une partie déjà en base sans horloge est réanalysée).
-   Attendu dans la légende de la courbe, sous 🎯 : « ⏱️ N coups lents (≥ 20 s) : 15...Ne4 35 s, … ».
+   Attendu dans la légende de la courbe, sous 🎯 : « ⏱️ N coups lents (≥ 20 s) : 35 s 15...Ne4, … ».
    Logs : chess_router OK, aucune trace ERROR.
 
 2. Ouvrir l'échiquier par le lien de la légende, onglet des coups.
